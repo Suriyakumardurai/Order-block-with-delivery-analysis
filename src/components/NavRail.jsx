@@ -31,6 +31,15 @@ export default function NavRail({ active = 'orderblock' }) {
           <span className="rail-ic">⟁</span>
           <span className="rail-lbl">Order Block</span>
         </a>
+        <a
+          href="/app/scorecard"
+          className={`rail-item${active === 'scorecard' ? ' active' : ''}`}
+          title="Model Scorecard · is it really predicting? (/app/scorecard)"
+          data-tip="Scorecard"
+        >
+          <span className="rail-ic">✓</span>
+          <span className="rail-lbl">Scorecard</span>
+        </a>
       </div>
       <div className="rail-bottom">
         <div className="rail-live" title="Live 218 NSE F&O Feed" data-tip="Live 218 F&O">

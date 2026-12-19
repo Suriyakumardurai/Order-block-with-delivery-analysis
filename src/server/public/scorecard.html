@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>(function(){try{var m=/(?:^|;\s*)ob_theme=(light|dark)(?:;|$)/.exec(document.cookie);var ov=m?m[1]:null;var mqL=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var mqD=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');var sys=(mqL&&mqL.matches)?'light':(mqD&&mqD.matches)?'dark':'dark';var t=ov||sys;var r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=t;var mc=document.querySelector('meta[name="color-scheme"]');if(mc)mc.content=ov||'light dark';}catch(e){}})();</script>
+  <title>Model Scorecard · Is it really predicting?</title>
+  <link rel="stylesheet" href="/vendor/fonts.css">
+  <link rel="stylesheet" href="/theme-ob.css">
+  <link rel="stylesheet" href="/static/settings/settings.css">
+  <script defer src="/nav-rail.js"></script>
+  <style>
+    .edge-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .edge-controls select, .edge-controls label { font: inherit; color: var(--s-ink); }
+    .edge-controls select { background: var(--s-raised); border: 1px solid var(--s-border); border-radius: 6px; padding: 4px 8px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi { background: var(--s-raised); border: 1px solid var(--s-border); border-radius: 8px; padding: 10px 12px; }
+    .kpi .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); }
+    .kpi .v { font-family: var(--f-num, monospace); font-size: 20px; margin-top: 4px; color: var(--s-ink); }
+    .kpi .s { font-size: 11px; color: var(--s-muted); margin-top: 2px; font-family: var(--f-num, monospace); }
+    .edge-table-wrap { overflow-x: auto; }
+    table.edge { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.edge th, table.edge td { padding: 6px 8px; border-bottom: 1px solid var(--s-border); text-align: right; white-space: nowrap; }
+    table.edge th:first-child, table.edge td:first-child { text-align: left; }
+    table.edge th { font-weight: 600; color: var(--s-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    table.edge td { font-family: var(--f-num, monospace); color: var(--s-ink); }
+    table.edge tr.thin td { opacity: .55; }
+    .pos { color: var(--s-accent) !important; }
+    .neg { color: var(--s-err) !important; }
+    .muted { color: var(--s-muted); }
+    body.edge-page .settings-main { max-width: 1240px; width: 100%; }
+    .grid2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    .chip { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+    .chip.edge { color: var(--s-accent); }
+    .chip.noedge { color: var(--s-err); }
+    .chip.unclear, .chip.collecting { color: var(--s-muted); }
+    .tabs { display: flex; gap: 6px; margin: 4px 0 4px; }
+    .tabs button { font: inherit; color: var(--s-ink); background: var(--s-raised); border: 1px solid var(--s-border); border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+    .tabs button.on { border-color: var(--s-accent); color: var(--s-accent); font-weight: 600; }
+    .banner { border: 1px dashed var(--s-border); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--s-ink); background: var(--s-raised); }
+    details.how summary { cursor: pointer; color: var(--s-muted); font-size: 12px; margin: 6px 0; }
+  </style>
+</head>
+<body class="has-ob-rail settings-page edge-page">
+  <main class="settings-main">
+    <header class="settings-header">
+      <div class="settings-title-wrap">
+        <h1>Model Scorecard</h1>
+        <span id="scStatus" class="status-pill">Loading…</span>
+      </div>
+      <div class="edge-controls">
+        <label for="scDays" class="muted">Window</label>
+        <select id="scDays">
+          <option value="7">7 days</option>
+          <option value="30" selected>30 days</option>
+          <option value="90">90 days</option>
+          <option value="365">1 year</option>
+        </select>
+        <a href="/app/orderblock" class="btn-ui">← Order Block</a>
+        <a href="/app/edge" class="btn-ui">Edge report</a>
+      </div>
+    </header>
+
+    <section class="card-section">
+      <div class="banner" id="banner">Loading…</div>
+      <details class="how">
+        <summary>How to read this page</summary>
+        <p class="help-text">
+          Every time the funnel flags a stock (BULL/BEAR with enough agreeing checks, once per 20 minutes per stock and side) and every time the
+          delivery scanner locks its 10:00 picks, the prediction is saved and graded against the prices that followed. Returns are
+          <strong>directional</strong> (positive = price went the way the model said). <strong>Excess</strong> = that return minus what the average
+          F&amp;O stock did over the same window, so a rising market is not counted as skill. <strong>Net</strong> = average excess minus the
+          round-trip cost (0.05 % intraday, 0.25 % delivery). <strong>Beat market</strong> = share of predictions that did better than the market, with a
+          95 % interval.<br>
+          Verdicts: <span class="chip collecting">collecting</span> fewer than 30 results ·
+          <span class="chip noedge">no edge</span> net of cost the average is zero or negative ·
+          <span class="chip unclear">unclear</span> positive but not clearly beating the market, or too few sessions ·
+          <span class="chip edge">edge?</span> positive net, the beat-the-market interval is above 50 %, over enough sessions (and still only a hint).
+          Predictions made on the same day share one market, so they are not independent: read the number of <em>sessions</em> too.
+          Measurement only. Nothing here changes the model or places an order. Not advice.
+        </p>
+      </details>
+    </section>
+
+    <div class="tabs">
+      <button type="button" id="tabFunnel" class="on">Intraday · Funnel</button>
+      <button type="button" id="tabDelivery">Delivery scanner</button>
+      <span style="flex:1"></span>
+      <label for="scHorizon" class="muted" style="align-self:center">Horizon for the tables</label>
+      <select id="scHorizon"></select>
+    </div>
+
+    <div id="paneFunnel">
+      <section class="card-section"><div class="card-head"><h2>Overall, by horizon</h2></div>
+        <div class="kpis" id="fKpis"></div>
+        <div class="edge-table-wrap"><table class="edge" id="fOverall"></table></div>
+      </section>
+      <div class="grid2" id="fGroups"></div>
+      <section class="card-section"><div class="card-head"><h2>Latest signals</h2></div>
+        <div class="edge-table-wrap"><table class="edge" id="fRecent"></table></div>
+      </section>
+    </div>
+
+    <div id="paneDelivery" hidden>
+      <section class="card-section"><div class="card-head"><h2>Hourly path after the 10:00 lock, then 1 / 3 / 5 / 10 days</h2></div>
+        <div class="kpis" id="dKpis"></div>
+        <div class="edge-table-wrap"><table class="edge" id="dOverall"></table></div>
+      </section>
+      <div class="grid2" id="dGroups"></div>
+      <section class="card-section"><div class="card-head"><h2>Latest picks</h2></div>
+        <div class="edge-table-wrap"><table class="edge" id="dRecent"></table></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = v => v !== null && v !== undefined && !Number.isNaN(Number(v));
+    const sgn = (v, d = 2, suf = '%') => (num(v) ? `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(d)}${suf}` : '—');
+    const pct = v => (num(v) ? `${Number(v).toFixed(1)}%` : '—');
+    const cls = v => (!num(v) ? '' : Number(v) > 0 ? 'pos' : Number(v) < 0 ? 'neg' : '');
+    const ci = a => (Array.isArray(a) ? `${a[0].toFixed(0)}–${a[1].toFixed(0)}%` : '—');
+    const istTime = ms => new Date(ms + 5.5 * 3600e3).toISOString().replace('T', ' ').slice(5, 16);
+    const CHIP = { 'COLLECTING': ['collecting', 'collecting'], 'NO EDGE': ['noedge', 'no edge'], 'UNCLEAR': ['unclear', 'unclear'], 'EDGE?': ['edge', 'edge?'] };
+    const chip = v => { const c = CHIP[v] || CHIP.COLLECTING; return `<span class="chip ${c[0]}">${c[1]}</span>`; };
+    const LABEL = { '15': '15 min', '30': '30 min', '60': '60 min', close: 'to close', '1d': '1 day', '3d': '3 days', '5d': '5 days', '10d': '10 days' };
+    const label = h => LABEL[h] || h;
+
+    let data = null;
+    let tab = 'funnel';
+    let horizon = { funnel: '30', delivery: 'close' };
+
+    function overallTable(el, overall, keys) {
+      const head = '<tr><th>Horizon</th><th>Results</th><th>Sessions</th><th>Hit %</th><th>Avg return</th><th>Avg excess</th><th>Net of cost</th><th>Beat market</th><th>95 % interval</th><th>Verdict</th></tr>';
+      const body = keys.map(k => {
+        const s = overall[k] || { n: 0, verdict: 'COLLECTING' };
+        return `<tr class="${s.n < 30 ? 'thin' : ''}"><td>${esc(label(k))}</td><td>${s.n}</td><td>${s.nDays ?? 0}</td><td>${pct(s.hitPct)}</td>
+          <td class="${cls(s.avgRet)}">${sgn(s.avgRet)}</td><td class="${cls(s.avgExcess)}">${sgn(s.avgExcess)}</td>
+          <td class="${cls(s.netExcess)}">${sgn(s.netExcess)}</td><td>${pct(s.beatMktPct)}</td><td>${ci(s.beatCi)}</td><td>${chip(s.verdict)}</td></tr>`;
+      }).join('');
+      el.innerHTML = head + body;
+    }
+
+    function groupTable(rows, h, keyTitle) {
+      const head = `<tr><th>${esc(keyTitle)}</th><th>Predictions</th><th>Results @ ${esc(label(h))}</th><th>Sessions</th><th>Hit %</th><th>Avg excess</th><th>Net of cost</th><th>Beat market</th><th>Verdict</th></tr>`;
+      const body = rows.map(r => {
+        const s = r[h] || { n: 0, verdict: 'COLLECTING' };
+        return `<tr class="${s.n < 30 ? 'thin' : ''}"><td>${esc(r.key)}</td><td>${r.n}</td><td>${s.n}</td><td>${s.nDays ?? 0}</td><td>${pct(s.hitPct)}</td>
+          <td class="${cls(s.avgExcess)}">${sgn(s.avgExcess)}</td><td class="${cls(s.netExcess)}">${sgn(s.netExcess)}</td><td>${pct(s.beatMktPct)}</td><td>${chip(s.verdict)}</td></tr>`;
+      }).join('');
+      return `<table class="edge">${head}${body || '<tr><td colspan="9" class="muted">Nothing graded yet</td></tr>'}</table>`;
+    }
+
+    const section = (title, inner) => `<section class="card-section"><div class="card-head"><h2>${esc(title)}</h2></div><div class="edge-table-wrap">${inner}</div></section>`;
+
+    function kpis(el, overall, keys, note) {
+      el.innerHTML = keys.map(k => {
+        const s = overall[k] || {};
+        return `<div class="kpi"><div class="k">${esc(label(k))}</div><div class="v ${cls(s.netExcess)}">${sgn(s.netExcess)}</div>
+          <div class="s">net excess · n ${s.n || 0} · ${esc((s.verdict || 'COLLECTING').toLowerCase())}</div></div>`;
+      }).join('') + (note ? `<div class="kpi"><div class="k">Cost per trade</div><div class="v">${note}%</div><div class="s">round trip, taken off the excess</div></div>` : '');
+    }
+
+    function renderHorizonSelect() {
+      const keys = tab === 'funnel' ? data.funnel.horizons : [...data.delivery.intraday, ...data.delivery.daily];
+      $('scHorizon').innerHTML = keys.map(k => `<option value="${esc(k)}">${esc(label(k))}</option>`).join('');
+      $('scHorizon').value = horizon[tab];
+    }
+
+    function render() {
+      if (!data) return;
+      const f = data.funnel, d = data.delivery, st = data.status;
+      const snap = st.snapshotsToday || {};
+      $('scStatus').textContent = `${f.counts.total} funnel signals · ${d.counts.total} delivery picks · ` +
+        (st.lastRunAt ? `graded ${istTime(st.lastRunAt).slice(6)} IST` : 'not graded yet') + (st.lastError ? ' · error' : '');
+      const warn = [];
+      if (!st.enabled) warn.push('The scorecard is switched off (demo or dry-run mode).');
+      if (st.lastError) warn.push(`Last run failed: ${esc(st.lastError)}.`);
+      $('banner').innerHTML = `<strong>Shadow test.</strong> This only measures: it never changes the model and nothing here is a reason to trade. ` +
+        `Flow snapshots today: <strong>${snap.count ?? 0}</strong>` + (snap.last ? ` (latest ${istTime(snap.last).slice(6)} IST)` : ' (the server must be running during market hours to record them)') +
+        `. Funnel signal = BULL/BEAR with ${st.minAgree}+ agreeing checks. Wait for 30+ results across 5+ sessions per row before reading a verdict; delivery needs 10+ sessions.` +
+        (warn.length ? `<br><span class="neg">${warn.join(' ')}</span>` : '');
+
+      const fh = horizon.funnel, dh = horizon.delivery;
+      kpis($('fKpis'), f.overall, f.horizons, f.costPct);
+      overallTable($('fOverall'), f.overall, f.horizons);
+      $('fGroups').innerHTML =
+        section('By hour of the day the signal fired (IST)', groupTable(f.byHour, fh, 'Hour')) +
+        section('By session day', groupTable(f.byDay, fh, 'Day')) +
+        section('By agreeing checks', groupTable(f.byAgree, fh, 'Agree / checks')) +
+        section('By strength score', groupTable(f.byStrength, fh, 'Strength')) +
+        section('By side', groupTable(f.bySide, fh, 'Side'));
+      $('fRecent').innerHTML = '<tr><th>Time (IST)</th><th>Symbol</th><th>Side</th><th>Agree</th><th>Strength</th><th>Entry</th><th>15m</th><th>30m</th><th>60m</th><th>Close</th><th>Status</th></tr>' +
+        (data.recentFunnel.map(r => {
+          const c = k => (r.res?.[k] ? `<td class="${cls(r.res[k].r)}">${sgn(r.res[k].r)}</td>` : '<td class="muted">…</td>');
+          return `<tr><td>${istTime(r.t0)}</td><td>${esc(r.symbol)}</td><td>${esc(r.side)}</td><td>${r.features?.agree ?? '—'}/${r.features?.checks ?? '—'}</td>
+            <td>${num(r.features?.strength) ? Number(r.features.strength).toFixed(0) : '—'}</td><td>${Number(r.entry).toFixed(2)}</td>${c('15')}${c('30')}${c('60')}${c('close')}<td>${esc(r.status)}</td></tr>`;
+        }).join('') || '<tr><td colspan="11" class="muted">No signals recorded yet. They appear once flow snapshots are being written during market hours.</td></tr>');
+
+      const dAll = [...d.intraday, ...d.daily];
+      kpis($('dKpis'), d.overall, ['11:00', '12:00', '13:00', '14:00', '15:00', 'close', '1d', '3d', '5d', '10d'], d.costPct);
+      overallTable($('dOverall'), d.overall, dAll);
+      $('dGroups').innerHTML =
+        section('By pick day', groupTable(d.byDay, dh, 'Pick day')) +
+        section('By verdict at the lock', groupTable(d.byVerdict, dh, 'Verdict'));
+      $('dRecent').innerHTML = '<tr><th>Locked (IST)</th><th>Symbol</th><th>Verdict</th><th>Score</th><th>Entry</th><th>11:00</th><th>13:00</th><th>15:00</th><th>Close</th><th>1d</th><th>3d</th><th>5d</th><th>10d</th></tr>' +
+        (data.recentDelivery.map(r => {
+          const c = k => (r.res?.[k] ? `<td class="${cls(r.res[k].r)}">${sgn(r.res[k].r)}</td>` : '<td class="muted">…</td>');
+          return `<tr><td>${istTime(r.t0)}</td><td>${esc(r.symbol)}</td><td>${esc(r.features?.verdict || '—')}</td><td>${num(r.features?.score) ? Number(r.features.score).toFixed(0) : '—'}</td>
+            <td>${Number(r.entry).toFixed(2)}</td>${c('11:00')}${c('13:00')}${c('15:00')}${c('close')}${c('1d')}${c('3d')}${c('5d')}${c('10d')}</tr>`;
+        }).join('') || '<tr><td colspan="13" class="muted">No picks locked yet. The shortlist locks at 10:00 IST on trading days while the server is running.</td></tr>');
+    }
+
+    function setTab(t) {
+      tab = t;
+      $('paneFunnel').hidden = t !== 'funnel';
+      $('paneDelivery').hidden = t !== 'delivery';
+      $('tabFunnel').classList.toggle('on', t === 'funnel');
+      $('tabDelivery').classList.toggle('on', t === 'delivery');
+      if (data) renderHorizonSelect();
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(`/api/scorecard?days=${$('scDays').value}`, { cache: 'no-store' });
+        data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'failed');
+        renderHorizonSelect();
+        render();
+      } catch (e) {
+        $('scStatus').textContent = 'Failed to load';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      $('scDays').addEventListener('change', load);
+      $('tabFunnel').addEventListener('click', () => setTab('funnel'));
+      $('tabDelivery').addEventListener('click', () => setTab('delivery'));
+      $('scHorizon').addEventListener('change', () => { horizon[tab] = $('scHorizon').value; render(); });
+      load();
+      const marketOpen = () => {
+        const d = new Date(Date.now() + 5.5 * 3600e3);
+        const day = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+        return day >= 1 && day <= 5 && m >= 555 && m <= 1000;
+      };
+      setInterval(() => { if (marketOpen() && !document.hidden) load(); }, 60000);
+    });
+  })();
+  </script>
+</body>
+</html>

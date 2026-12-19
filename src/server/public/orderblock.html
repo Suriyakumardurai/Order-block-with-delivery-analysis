@@ -31,6 +31,10 @@
       <span class="rail-ic">⟁</span>
       <span class="rail-lbl">Order Block</span>
     </a>
+    <a href="/app/scorecard" class="rail-item" title="Model Scorecard · is it really predicting? (/app/scorecard)" data-tip="Scorecard">
+      <span class="rail-ic">✓</span>
+      <span class="rail-lbl">Scorecard</span>
+    </a>
   </div>
   <div class="rail-bottom">
     <div class="rail-live" title="Live 218 NSE F&amp;O Feed" data-tip="Live 218 F&O">
@@ -55,6 +59,10 @@
 
 <header class="ob-top-bar" id="obTopBar">
   <div class="ob-bar-left">
+    <div class="dv-toggle" role="tablist" aria-label="Terminal view">
+      <button type="button" class="dv-tab on" role="tab" aria-selected="true" data-view="funnel" title="Order-block funnel (all 218 stocks)">Funnel</button>
+      <button type="button" class="dv-tab" role="tab" aria-selected="false" data-view="delivery" title="10:00 Delivery Scanner: NSE delivery %, deals, FII OI, HTF order blocks, opening gap, tape and option chain in one score">Delivery</button>
+    </div>
     <div id="obFindHost"></div>
   </div>
   <div class="ob-bar-center">
@@ -112,6 +120,7 @@
   <div id="inspector" role="status"></div>
 </div>
 <div id="stack"></div>
+<section id="dvView" aria-label="Delivery scanner" hidden></section>
 <div class="ob-toast-region" role="region" aria-label="Notifications">
   <div id="obActionToast" class="ob-toast" popover="manual">
     <span class="ob-toast-ico" aria-hidden="true">✓</span>

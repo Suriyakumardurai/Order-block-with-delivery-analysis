@@ -18,3 +18,9 @@ data/backtest-cache/
 data/live-candles/
 data/futures-oi/
 data/*.json
+
+# keep the computed research results so another machine does not have to rebuild them
+!data/delivery-backtest.json
+!data/ob-rule-trend.json
+# regenerated each evening / session from the NSE files; day-specific
+data/delivery/

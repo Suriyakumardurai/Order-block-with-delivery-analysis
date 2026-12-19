@@ -67,6 +67,7 @@
     const path = (location.pathname.replace(/\/+$/, '') || '/').toLowerCase();
     const isOrderBlock = path === '/' || path === '/app' || path === '/app/orderblock';
     const isSettings = path === '/settings' || path === '/app/settings';
+    const isScorecard = path === '/scorecard' || path === '/app/scorecard';
 
     const curTheme =
       document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
@@ -90,6 +91,10 @@
         '<a href="/app/orderblock" class="rail-item' + (isOrderBlock ? ' active' : '') + '" title="Order Block Terminal (/app/orderblock)" data-tip="Order Block"' + (isOrderBlock ? ' aria-current="page"' : '') + '>' +
           '<span class="rail-ic">⟁</span>' +
           '<span class="rail-lbl">Order Block</span>' +
+        '</a>' +
+        '<a href="/app/scorecard" class="rail-item' + (isScorecard ? ' active' : '') + '" title="Model Scorecard · is it really predicting? (/app/scorecard)" data-tip="Scorecard"' + (isScorecard ? ' aria-current="page"' : '') + '>' +
+          '<span class="rail-ic">✓</span>' +
+          '<span class="rail-lbl">Scorecard</span>' +
         '</a>' +
       '</div>' +
       '<div class="rail-bottom">' +

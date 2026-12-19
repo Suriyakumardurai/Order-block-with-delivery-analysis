@@ -648,6 +648,36 @@ class UpstoxClient {
     return this.normalizeRawCandles(json?.data?.candles);
   }
 
+  /**
+   * Candles over a date range for one symbol (`unit` minutes|hours|days, IST yyyy-mm-dd bounds),
+   * oldest first. Used for the delivery scanner's 1-hour order blocks.
+   */
+  async fetchCandlesRange(symbol, unit, interval, from, to) {
+    if (!this.isConnected()) return null;
+    await this.ensureInstruments();
+    const key = this.getInstrumentKey(symbol);
+    if (!key) return null;
+    const json = await this.apiRequest(
+      `/v3/historical-candle/${encodeURIComponent(key)}/${unit}/${interval}/${to}/${from}`
+    );
+    return this.normalizeRawCandles(json?.data?.candles);
+  }
+
+  /**
+   * Put/call option chain for a stock's monthly expiry (Upstox /v2/option/chain). Returns
+   * { expiry, spot, strikes: [{ strike, pcr, ce:{oi,prevOi,ltp,volume,iv}, pe:{…} }] } sorted by strike,
+   * or null when the stock has no options or Upstox is not connected.
+   */
+  async fetchOptionChain(symbol, expiry = 'current_month') {
+    if (!this.isConnected()) return null;
+    await this.ensureInstruments();
+    const key = this.getInstrumentKey(symbol);
+    if (!key) return null;
+    const q = `instrument_key=${encodeURIComponent(key)}&expiry_date=${encodeURIComponent(expiry)}`;
+    const json = await this.apiRequest(`/v2/option/chain?${q}`);
+    return normalizeOptionChain(json?.data);
+  }
+
   async fetchQuotes(symbols = []) {
     if (!this.isConnected()) throw new Error('Upstox not connected');
     await this.ensureInstruments();
@@ -1219,4 +1249,30 @@ class UpstoxClient {
   }
 }
 
-module.exports = { UpstoxClient, normalizeBearerToken, decodeJwtClaims };
+function normalizeOptionLeg(o) {
+  const m = o?.market_data || {};
+  const g = o?.option_greeks || {};
+  const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  return { oi: num(m.oi), prevOi: num(m.prev_oi), ltp: num(m.ltp), volume: num(m.volume), iv: num(g.iv) };
+}
+
+function normalizeOptionChain(rows) {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const strikes = rows
+    .map(r => ({
+      strike: Number(r.strike_price),
+      pcr: Number.isFinite(Number(r.pcr)) ? Number(r.pcr) : null,
+      ce: normalizeOptionLeg(r.call_options),
+      pe: normalizeOptionLeg(r.put_options),
+    }))
+    .filter(r => Number.isFinite(r.strike) && r.strike > 0)
+    .sort((a, b) => a.strike - b.strike);
+  if (!strikes.length) return null;
+  return {
+    expiry: rows[0].expiry || null,
+    spot: Number(rows[0].underlying_spot_price) || null,
+    strikes,
+  };
+}
+
+module.exports = { UpstoxClient, normalizeBearerToken, decodeJwtClaims, normalizeOptionChain };

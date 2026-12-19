@@ -435,6 +435,37 @@ function createDashboardServer(appController) {
     res.json(t ? { ok: true, ...t } : { ok: false, error: 'No rule trend yet: run npm run backtest:trend' });
   });
 
+  // Delivery scanner: the shortlist with every component, its phase and data freshness
+  app.get('/api/delivery', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getDeliverySnapshot) return res.status(404).json({ ok: false, error: 'delivery scanner unavailable' });
+    res.json({ ok: true, ...appController.getDeliverySnapshot() });
+  });
+  // past 10:00 picks and their outcomes, plus the historical backtest
+  app.get('/api/delivery/track', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getDeliveryTrack) return res.status(404).json({ ok: false, error: 'delivery scanner unavailable' });
+    res.json({ ok: true, ...appController.getDeliveryTrack({ days: req.query.days }) });
+  });
+  app.post(
+    '/api/delivery/refresh',
+    asyncHandler(async (_req, res) => {
+      if (!appController.refreshDelivery) return res.status(404).json({ ok: false, error: 'delivery scanner unavailable' });
+      const r = await appController.refreshDelivery();
+      res.status(r.ok ? 200 : 429).json(r);
+    })
+  );
+
+  // Model scorecard: hourly + daily accuracy of the funnel's signals and the delivery picks vs the market
+  app.get('/api/scorecard', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getScorecard) return res.status(404).json({ ok: false, error: 'scorecard unavailable' });
+    res.json({ ok: true, ...appController.getScorecard({ days: req.query.days }) });
+  });
+  app.get(['/scorecard', '/app/scorecard'], (_req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, 'scorecard.html'));
+  });
+
   app.get(['/edge', '/app/edge'], (_req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'edge.html'));
   });

@@ -156,6 +156,59 @@ class FlowStore {
       );
 
       CREATE INDEX IF NOT EXISTS idx_flow_snapshots_date ON flow_snapshots(session_date);
+
+      -- Delivery scanner: every shortlisted stock locked at 10:00, followed for 10 trading days.
+      CREATE TABLE IF NOT EXISTS delivery_picks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pick_date TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        sector TEXT,
+        locked_at INTEGER NOT NULL,
+        score REAL,
+        core_score REAL,
+        verdict TEXT,
+        components TEXT,
+        regime TEXT,
+        entry REAL,
+        stop REAL,
+        target REAL,
+        status TEXT NOT NULL DEFAULT 'TRACKING',
+        ret_0d REAL,
+        ret_1d REAL,
+        ret_3d REAL,
+        ret_5d REAL,
+        ret_10d REAL,
+        mfe_pct REAL,
+        mae_pct REAL,
+        first_hit TEXT,
+        first_hit_day TEXT,
+        days_tracked INTEGER DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        UNIQUE(pick_date, symbol)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_delivery_picks_date ON delivery_picks(pick_date DESC);
+
+      -- Model scorecard: one row per prediction (funnel signal or delivery pick), graded against
+      -- the prices that followed. res = JSON { horizon: { r: directional %, m: market % } }.
+      CREATE TABLE IF NOT EXISTS scorecard_eval (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        model TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        side TEXT NOT NULL,
+        dir INTEGER NOT NULL,
+        session_date TEXT NOT NULL,
+        t0 INTEGER NOT NULL,
+        entry REAL NOT NULL,
+        features TEXT,
+        res TEXT,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        updated_at INTEGER NOT NULL,
+        UNIQUE(model, symbol, side, t0)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_scorecard_day ON scorecard_eval(session_date DESC, model);
+      CREATE INDEX IF NOT EXISTS idx_scorecard_status ON scorecard_eval(status, model);
     `);
 
     // Additive migrations for older databases
@@ -243,6 +296,100 @@ class FlowStore {
         sessionDate: r.session_date,
         stocks: JSON.parse(r.data).map(t => Object.fromEntries(FlowStore.FLOW_SNAPSHOT_FIELDS.map((f, i) => [f, t[i]]))),
       }));
+  }
+
+  // ---------- Delivery scanner picks ----------
+
+  static PICK_OUTCOME_COLUMNS = [
+    'status', 'ret_0d', 'ret_1d', 'ret_3d', 'ret_5d', 'ret_10d', 'mfe_pct', 'mae_pct',
+    'first_hit', 'first_hit_day', 'days_tracked',
+  ];
+
+  /** Inserts one 10:00 pick; a second lock for the same day + symbol is ignored. Returns true if new. */
+  insertDeliveryPick(p) {
+    const res = this.db
+      .prepare(`
+        INSERT OR IGNORE INTO delivery_picks (
+          pick_date, symbol, sector, locked_at, score, core_score, verdict, components, regime,
+          entry, stop, target, status, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'TRACKING', ?)
+      `)
+      .run(
+        p.pick_date,
+        p.symbol,
+        p.sector ?? null,
+        p.locked_at,
+        p.score ?? null,
+        p.core_score ?? null,
+        p.verdict ?? null,
+        JSON.stringify(p.components ?? null),
+        JSON.stringify(p.regime ?? null),
+        p.entry ?? null,
+        p.stop ?? null,
+        p.target ?? null,
+        Date.now()
+      );
+    return Number(res.changes) > 0;
+  }
+
+  updateDeliveryPickOutcome(id, o) {
+    const cols = FlowStore.PICK_OUTCOME_COLUMNS;
+    this.db
+      .prepare(`UPDATE delivery_picks SET ${cols.map(c => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+      .run(...cols.map(c => (o[c] === undefined ? null : o[c])), Date.now(), id);
+  }
+
+  // ---------- Model scorecard ----------
+
+  /** Inserts a prediction; the same model + symbol + side + time is ignored. Returns true if new. */
+  insertScorecardRow(r) {
+    const res = this.db
+      .prepare(`
+        INSERT OR IGNORE INTO scorecard_eval (model, symbol, side, dir, session_date, t0, entry, features, res, status, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+      `)
+      .run(r.model, r.symbol, r.side, r.dir, r.session_date, r.t0, r.entry, JSON.stringify(r.features ?? null), JSON.stringify(r.res ?? {}), Date.now());
+    return Number(res.changes) > 0;
+  }
+
+  updateScorecardRow(id, { res, status }) {
+    this.db
+      .prepare('UPDATE scorecard_eval SET res = ?, status = ?, updated_at = ? WHERE id = ?')
+      .run(JSON.stringify(res ?? {}), status, Date.now(), id);
+  }
+
+  /** Scorecard rows (oldest first) from `sinceDay`, optionally only one model / only unfinished ones. */
+  listScorecardRows(sinceDay = '0000-00-00', { model = null, pendingOnly = false } = {}) {
+    const where = ['session_date >= ?'];
+    const args = [sinceDay];
+    if (model) {
+      where.push('model = ?');
+      args.push(model);
+    }
+    if (pendingOnly) where.push(`status = 'PENDING'`);
+    return this.db
+      .prepare(`SELECT * FROM scorecard_eval WHERE ${where.join(' AND ')} ORDER BY t0 ASC`)
+      .all(...args)
+      .map(r => ({ ...r, features: safeJson(r.features), res: safeJson(r.res) || {} }));
+  }
+
+  countFlowSnapshots(sessionDate) {
+    const r = this.db.prepare('SELECT COUNT(*) c, MAX(ts) last FROM flow_snapshots WHERE session_date = ?').get(sessionDate);
+    return { count: Number(r.c), last: r.last ?? null };
+  }
+
+  listTrackingDeliveryPicks() {
+    return this.db
+      .prepare(`SELECT * FROM delivery_picks WHERE status = 'TRACKING' ORDER BY pick_date ASC`)
+      .all()
+      .map(r => ({ ...r }));
+  }
+
+  listDeliveryPicks(sinceDay = '0000-00-00') {
+    return this.db
+      .prepare('SELECT * FROM delivery_picks WHERE pick_date >= ? ORDER BY pick_date DESC, score DESC')
+      .all(sinceDay)
+      .map(r => ({ ...r, components: safeJson(r.components), regime: safeJson(r.regime) }));
   }
 
   insertOutcome(row) {
@@ -569,6 +716,14 @@ class FlowStore {
     } catch {
       // ignore
     }
+  }
+}
+
+function safeJson(s) {
+  try {
+    return s ? JSON.parse(s) : null;
+  } catch {
+    return null;
   }
 }
 

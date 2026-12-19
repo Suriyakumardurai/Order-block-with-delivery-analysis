@@ -25,11 +25,13 @@ const {
 const { SignalEngine } = require('../engine/signals');
 const { createOutcomeSeed, advanceOutcome, buildEdgeReport } = require('../engine/outcomes');
 const { FlowStore } = require('../store/db');
+const { ScorecardService } = require('./scorecard-service');
 const { createDashboardServer } = require('../server/server');
 const { createSampleDataset } = require('../../data/sample-fixture');
 // name + sector of each F&O stock, for a stock list built from the broker (which has neither)
 const FNO_STOCKS = require('../market/fno-sectors.json');
 const { printDryRunSummary } = require('./dry-run-printer');
+const { DeliveryService } = require('./delivery-service');
 
 class TredyeFlowService {
   constructor(options = {}) {
@@ -132,6 +134,43 @@ class TredyeFlowService {
     this.futOi = { day: null, byKey: {}, at: {} };
     this.seedingFutOi = false;
     this.loadFuturesOi();
+
+    // 10:00 delivery scanner (NSE EOD delivery % + deals + participant OI, HTF order blocks,
+    // the opening tape and the option chain); off for demo / dry runs and unless asked in tests
+    this.delivery = new DeliveryService({
+      dataDir: path.dirname(this.livePathsDir),
+      store: this.store,
+      enabled: options.delivery !== undefined ? Boolean(options.delivery) : !this.demoMode && !this.dryRun && !options.dbPath,
+      nse: options.nse,
+      now: () => this.now(),
+      getBroker: () => this.getBrokerClient(),
+      getConfig: () => this.config,
+      isLiveData: () => this.isLiveSourceMode(),
+      isBrokerBusy: () => this.seedingLivePaths || this.seedingFutOi,
+      getUniverse: () => {
+        const out = new Map(Object.entries(FNO_STOCKS).map(([symbol, m]) => [symbol, { symbol, name: m.name, sector: m.sector }]));
+        for (const s of this.state.stocksBySymbol.values()) {
+          if (!out.has(s.symbol)) out.set(s.symbol, { symbol: s.symbol, name: s.name || s.symbol, sector: s.sector || 'Other' });
+        }
+        return [...out.values()];
+      },
+      getLive: sym => {
+        const stock = this.state.stocksBySymbol.get(sym);
+        if (!stock) return null;
+        const card = (this.state.allRanked || []).find(c => c.symbol === sym) || null;
+        return { stock, card, candles1m: this.livePaths.candles(sym, this.now(), 1) };
+      },
+    });
+
+    // model scorecard: grades the funnel's signals and the delivery picks against what price did next
+    // (measurement only); same on/off rule as the delivery scanner
+    this.scorecard = new ScorecardService({
+      store: this.store,
+      enabled: this.delivery.enabled,
+      now: () => this.now(),
+      getConfig: () => this.config,
+      getDelivery: () => this.delivery,
+    });
   }
 
   futOiFile(day = sessionDay(Date.now())) {
@@ -429,6 +468,9 @@ class TredyeFlowService {
       sectors: this.state.sectors,
       alerts: this.store.listAlerts(50, true),
       config: this.config,
+      delivery: this.delivery?.enabled
+        ? { phase: this.delivery.phase(), eodDay: this.delivery.eod?.day || null, shortlist: this.delivery.eod?.shortlist?.length || 0, liveAt: this.delivery.liveAt || null }
+        : null,
     };
   }
 
@@ -876,10 +918,12 @@ class TredyeFlowService {
       if (broker?.isConnected()) {
         const bullSyms = stocks.filter(s => Number(s.chg_pct || 0) >= 0).sort((a, b) => Math.abs(b.chg_pct || 0) - Math.abs(a.chg_pct || 0)).map(s => s.symbol);
         const bearSyms = stocks.filter(s => Number(s.chg_pct || 0) < 0).sort((a, b) => Math.abs(b.chg_pct || 0) - Math.abs(a.chg_pct || 0)).map(s => s.symbol);
-        const syms = [];
+        // the delivery scanner's shortlist first: its 10:00 confirmation needs the opening tape
+        const syms = (this.delivery?.shortlistSymbols() || []).filter(s => this.state.stocksBySymbol.has(s));
+        const first = new Set(syms);
         for (let i = 0; i < Math.max(bullSyms.length, bearSyms.length); i++) {
-          if (i < bullSyms.length) syms.push(bullSyms[i]);
-          if (i < bearSyms.length) syms.push(bearSyms[i]);
+          if (i < bullSyms.length && !first.has(bullSyms[i])) syms.push(bullSyms[i]);
+          if (i < bearSyms.length && !first.has(bearSyms[i])) syms.push(bearSyms[i]);
         }
         this.seedLivePaths(syms)
           .then(() => this.seedFuturesOi(syms))
@@ -998,6 +1042,12 @@ class TredyeFlowService {
         this.state.lastOutcomeError = err.message;
       }
 
+      try {
+        this.delivery?.onPoll(this.now());
+      } catch (err) {
+        this.state.lastDeliveryError = err.message;
+      }
+
       this.broadcast('state', this.getPublicState());
       return {
         ok: true,
@@ -1052,6 +1102,17 @@ class TredyeFlowService {
     if (Array.isArray(partial.ignoreSymbols)) clean.ignoreSymbols = partial.ignoreSymbols.map(s => String(s).trim().toUpperCase()).filter(Boolean);
     if (partial.soundOnInZone !== undefined) clean.soundOnInZone = Boolean(partial.soundOnInZone);
     if (partial.soundOnApproach !== undefined) clean.soundOnApproach = Boolean(partial.soundOnApproach);
+    num('deliveryShortlist', 10, 50);
+    num('deliveryMinScore', 0, 100);
+    if (partial.deliveryLockTime !== undefined) {
+      const t = String(partial.deliveryLockTime).trim();
+      const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+      const min = m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+      if (!(min >= 9 * 60 + 20 && min <= 15 * 60)) {
+        throw Object.assign(new Error('deliveryLockTime must be HH:MM between 09:20 and 15:00'), { status: 400 });
+      }
+      clean.deliveryLockTime = `${String(m[1]).padStart(2, '0')}:${m[2]}`;
+    }
 
     this.config = { ...this.config, ...clean };
     this.store.saveSettings(this.config);
@@ -1075,6 +1136,8 @@ class TredyeFlowService {
     this.state.nextPollAt = Date.now() + intervalMs;
     this.pollTimer = setInterval(async () => {
       this.maybeRefreshRuleTrend();
+      this.delivery?.tick(this.now());
+      this.scorecard?.tick(this.now());
       const mkt = getMarketStatus();
       if (mkt.open || this.shouldPollAlways()) {
         await this.runPollCycle();
@@ -1638,6 +1701,24 @@ class TredyeFlowService {
 
     await this.runPollCycle();
     this.startPollLoop();
+    this.delivery?.tick(this.now());
+    this.scorecard?.tick(this.now());
+  }
+
+  getDeliverySnapshot() {
+    return this.delivery.getSnapshot();
+  }
+
+  getDeliveryTrack(opts) {
+    return this.delivery.getTrack(opts);
+  }
+
+  refreshDelivery() {
+    return this.delivery.manualRefresh();
+  }
+
+  getScorecard(opts) {
+    return this.scorecard.getScorecard(opts);
   }
 
   /**

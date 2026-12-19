@@ -12,6 +12,11 @@ const DARK_CSS_FILES = [
 
 const LIGHT_CSS_FILE = 'light-theme.css';
 
+// the Delivery Scanner tab: its own stylesheet and script, appended after the stage bundle (not
+// inside the stage IIFE, so the stage's tests and globals are untouched)
+const DELIVERY_CSS_FILE = 'delivery-view.css';
+const DELIVERY_JS_FILE = 'delivery-view.js';
+
 const STAGE_JS_MODULES = [
   'math-and-model.js',
   'stage-funnel.js',
@@ -44,9 +49,10 @@ function maxMtime(dir, names) {
 }
 
 function getOrderBlockCssBundle() {
-  const mtime = maxMtime(CSS_DIR, DARK_CSS_FILES);
+  const files = [...DARK_CSS_FILES, DELIVERY_CSS_FILE];
+  const mtime = maxMtime(CSS_DIR, files);
   if (!cachedCssBundle || mtime !== cachedCssMtime) {
-    cachedCssBundle = DARK_CSS_FILES.map((name) => `/* === ${name} === */\n${readModule(CSS_DIR, name)}`).join('\n');
+    cachedCssBundle = files.map((name) => `/* === ${name} === */\n${readModule(CSS_DIR, name)}`).join('\n');
     cachedCssMtime = mtime;
   }
   return cachedCssBundle;
@@ -70,10 +76,11 @@ function getOrderBlockTestScripts() {
 }
 
 function getOrderBlockJsBundle() {
-  const mtime = maxMtime(JS_DIR, ['theme-canvas.js', 'live-feed.js', ...STAGE_JS_MODULES]);
+  const mtime = maxMtime(JS_DIR, ['theme-canvas.js', 'live-feed.js', ...STAGE_JS_MODULES, DELIVERY_JS_FILE]);
   if (!cachedJsBundle || mtime !== cachedJsMtime) {
     const [s1, s2, s3] = getOrderBlockTestScripts();
-    cachedJsBundle = `/* === theme-canvas.js === */\n${s1}\n/* === live-feed.js === */\n${s2}\n/* === OrderBlock Stage Engine === */\n${s3}`;
+    const s4 = readModule(JS_DIR, DELIVERY_JS_FILE);
+    cachedJsBundle = `/* === theme-canvas.js === */\n${s1}\n/* === live-feed.js === */\n${s2}\n/* === OrderBlock Stage Engine === */\n${s3}\n/* === ${DELIVERY_JS_FILE} === */\n${s4}`;
     cachedJsMtime = mtime;
   }
   return cachedJsBundle;
@@ -82,6 +89,8 @@ function getOrderBlockJsBundle() {
 module.exports = {
   DARK_CSS_FILES,
   LIGHT_CSS_FILE,
+  DELIVERY_CSS_FILE,
+  DELIVERY_JS_FILE,
   STAGE_JS_MODULES,
   getOrderBlockCssBundle,
   getOrderBlockLightCss,

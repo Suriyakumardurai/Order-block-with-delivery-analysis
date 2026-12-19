@@ -11,6 +11,9 @@
   "ignoreSymbols": [],
   "soundOnInZone": true,
   "soundOnApproach": true,
-  "openSummaryAlert": true
+  "openSummaryAlert": true,
+  "deliveryShortlist": 25,
+  "deliveryLockTime": "10:00",
+  "deliveryMinScore": 50
 }
 

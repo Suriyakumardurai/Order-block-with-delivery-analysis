@@ -263,6 +263,75 @@ One small chart per rule the live ranking applies (`OB_RULES`: zone width, the 2
 
 ---
 
+## Delivery Scanner (10:00 AM institutional-delivery shortlist)
+
+A second view on `/app/orderblock`. Use the **Funnel | Delivery Scanner** toggle in the top bar (or open `/app/orderblock#delivery`). It merges NSE end-of-day data with everything the terminal already measures live, and scores the 218 F&O stocks **long-only**. Research only: it never places orders.
+
+**Data sources** (all free; NSE files come from `nsearchives.nseindia.com`, no login):
+
+| Source | What it gives | Proven by backtest? |
+|---|---|---|
+| `sec_bhavdata_full_DDMMYYYY.csv` | OHLC + delivery qty / delivery % per stock | Yes |
+| `fao_participant_oi_DDMMYYYY.csv` + `ind_close_all_…` | FII index-futures positioning and Nifty vs its 20-day average (the regime) | Yes |
+| Bulk / block deals (`bulk.csv`, `block.csv`) | Net buying by MF / insurance / FII names | No: NSE keeps only today's file, so it is collected from now on |
+| Upstox daily and 1-hour candles | Higher-timeframe order blocks (support/resistance) | Daily yes, 1H no |
+| Upstox option chain | Put/call OI change around price, PCR | No (live only) |
+| Existing live feed | Tape CVD, VWAP, tick aggressor buy %, futures OI build-up | Tape/VWAP partly; aggressor no |
+
+**Daily timeline** (runs from the normal poll loop; no cron):
+1. **≥ 18:30 IST:** download that day's NSE files, score all stocks, save the evening top-25 shortlist. It retries every 30 min until the files appear. The first run backfills ~70 sessions of history.
+2. **Before 09:15:** 1-hour order blocks for the shortlist.
+3. **09:15–10:00:** live re-score from the opening gap, tape, VWAP, aggressor flow and the option chain (from 09:45).
+4. **10:00:** the picks are **locked** into the `delivery_picks` table with entry = LTP. Each evening their 1/3/5/10-day outcomes are filled in from the bhavcopy. The track panel shows these next to the backtest.
+5. **After the close:** `scripts/backtest-delivery.js` re-runs in a child process and refreshes the calibration tables.
+
+**Score v2 (0–100).** Each part is normalised to the points available at that moment, then multiplied by a regime factor (0.9–1.05):
+
+| Part | Weight |
+|---|---|
+| Delivery level (vs its own 20-day average, crowded-volume penalty) | 25 |
+| Opening gap-down into strength | 15 |
+| Derivatives (OI build-up, put writing, PCR) | 15 |
+| 10:00 confirmation: 10 backtested + 5 live-only | 15 |
+| Institutional deals | 10 |
+| Higher-timeframe order block | 5 |
+| Reversal context | 0 (shown, not scored) |
+
+Verdicts are STRONG (≥ 70 overall and ≥ 60 on the backtested core, **and only once the opening gap is known**: a high evening score alone did no better than the market), WATCH (≥ `deliveryMinScore`) or WEAK. Warnings such as distribution or a fresh short build-up show as cautions. The tab never shows a sell call.
+
+**What the backtest actually says** (`npm run backtest:delivery -- --from 2010-01-01`; 4,181 sessions, 2010-01-04 → 2026-12-18). Before late 2019 the data comes from NSE's older MTO (delivery) + zipped cm bhavcopy files, with prices put on today's basis for every split and bonus:
+- **The score sorts the whole market.** Every F&O stock scored each day and bought at the next open: 5-day win rate climbs with the score (about 50 % at the bottom, 57 % at 60–70, **63.5 % at 70+**, avg +1.96 %, n = 3,393 over 1,562 different days).
+- **Against the market** (return minus that day's average F&O stock) the 70+ group still wins: **+1.56 % over 5 days, 61 % of them beat it**. It is not a few crash days: the 10 busiest days are 9.8 % of cases. Nearly all of the gain arrives within a day, so it behaves like a bounce after a gap-down into a high-delivery stock, not a 5-day drift.
+- **The edge faded.** Versus the market it was about **+2.5 %** in 2010–2017, but only **+0.19 % a trade since 2018** and **+0.12 % in 2026**, below a ~0.25 % round-trip cost. 2020–2024 were flat or negative on raw returns.
+- **The nightly shortlist alone is not enough:** 52.1 % up vs 50.4 % for all stocks (avg +0.40 % vs +0.23 %). Most of the edge needs the opening gap, which is unknown until 09:15, so nothing is STRONG before then.
+- **Out of sample:** the weights were chosen on Dec 2025 → Dec 2026, so 2010–2025 is genuinely out of sample, and that is where the pooled edge shows. The most recent year, where the weights were fitted, shows almost none against the market.
+- **Survivorship bias:** the universe is today's F&O list, so stocks that were dropped or delisted are missing, and stocks that grew into F&O are over-represented. That flatters "buy the dip" results, most of all in the older years. The all-stock baseline shares the bias; it cannot be removed with free data.
+- **Not tested:** deals, 1-hour order blocks, aggressor buy % and the option chain have no free history. Only live tracking from 2026-12-21 can judge them.
+
+The server re-runs this backtest in the background once a week (about 25 minutes of CPU), and the tab reads the result.
+
+**Settings** (`config.json` / Settings API): `deliveryShortlist` (10–50, default 25), `deliveryLockTime` (`09:20`–`15:00`, default `10:00`), `deliveryMinScore` (default 50).
+
+**Limits:**
+- Start the server before 09:15 so aggressor and tape data cover the whole opening hour.
+- NSE publishes EOD files at roughly 18:00–19:00, so a late file means a late shortlist.
+- `NSE_HOLIDAYS` in `src/market/hours.js` lists 2026 only. Add the 2027 holidays from NSE's circular. The EOD job itself is safe because it checks whether the file exists.
+- The NSE FII/DII cash endpoint is blocked for scripts, so participant OI is used instead.
+
+---
+
+## Model Scorecard (`/app/scorecard`)
+
+Is the model really predicting? The scorecard saves every prediction and grades it against the prices that followed. **Measurement only**: it never changes a weight or places an order.
+
+- **Funnel (intraday):** a stock whose live flow reads BULL/BEAR with `minAgree`+ agreeing checks becomes a prediction (once per 20 min per stock and side). It is graded at +15 / +30 / +60 minutes and at the close, using the stored `flow_snapshots` prices (so the server must be running in market hours).
+- **Delivery:** each 10:00 locked pick is marked hourly (11:00 … close), then at 1 / 3 / 5 / 10 days from the NSE files.
+- **Market-adjusted:** every result is shown against the equal-weight move of all F&O stocks over the same window. *Excess* = what the stock did beyond the market; *net* = excess minus the round-trip cost (0.05 % intraday, 0.25 % delivery).
+- **Honest verdicts:** `collecting` (< 30 results), `no edge` (net ≤ 0), `unclear`, or `edge?` (net > 0 and the beat-the-market interval is above 50 % over enough sessions). Tables by hour of day, session day, agreeing checks, strength and side.
+- **Runs:** every 10 minutes in session, then hourly after the close while anything is pending (`src/service/scorecard-service.js`; pure maths in `src/engine/scorecard.js`; table `scorecard_eval`). `GET /api/scorecard?days=30`. `node scripts/check-shadow.mjs` prints the health of the whole shadow test.
+
+---
+
 ## Project Structure
 
 ```text

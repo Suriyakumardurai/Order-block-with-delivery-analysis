@@ -26,6 +26,7 @@ const { SignalEngine } = require('../engine/signals');
 const { createOutcomeSeed, advanceOutcome, buildEdgeReport } = require('../engine/outcomes');
 const { FlowStore } = require('../store/db');
 const { ScorecardService } = require('./scorecard-service');
+const { resolveBindHost, assertSafeToBind } = require('../server/access');
 const { createDashboardServer } = require('../server/server');
 const { createSampleDataset } = require('../../data/sample-fixture');
 // name + sector of each F&O stock, for a stock list built from the broker (which has neither)
@@ -45,7 +46,7 @@ class TredyeFlowService {
       loadDotEnv(this.envFile);
     }
     this.port = Number(options.port || process.env.PORT || 4600);
-    this.dashboardUrl = `http://localhost:${this.port}`;
+    this.dashboardUrl = process.env.RENDER_EXTERNAL_URL || `http://localhost:${this.port}`;
     this.dryRun = Boolean(options.dryRun);
     // clock for market-hours decisions (injectable for tests)
     this.now = typeof options.now === 'function' ? options.now : () => Date.now();
@@ -1688,13 +1689,17 @@ class TredyeFlowService {
       return;
     }
 
+    // locally: 127.0.0.1 and no login. On Render / a VPS: 0.0.0.0, and only with DASHBOARD_PASSWORD set
+    const bindHost = resolveBindHost();
+    assertSafeToBind(bindHost);
+
     const { server, broadcast } = createDashboardServer(this);
     this.broadcast = broadcast;
     this.server = server;
 
     await new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(this.port, '127.0.0.1', resolve);
+      server.listen(this.port, bindHost, resolve);
     });
 
     console.log(`🚀 Tredye Flow Alerts running at ${this.dashboardUrl}`);

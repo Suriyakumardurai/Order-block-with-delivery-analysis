@@ -11,6 +11,8 @@ const {
   getOrderBlockJsBundle,
 } = require('../client/orderblock');
 
+const { isAllowedExtraHost, basicAuthOk } = require('./access');
+
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const CLIENT_SETTINGS_DIR = path.resolve(__dirname, '../client/settings');
 const NODE_MODULES_DIR = path.join(process.cwd(), 'node_modules');
@@ -59,13 +61,28 @@ function createDashboardServer(appController) {
 
   const server = http.createServer(app);
 
+  // Liveness probe for a host's health check (Render). No data, no login, answered before any other rule.
+  app.get('/healthz', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.type('text/plain').send('ok');
+  });
+
   // Reject DNS-rebinding requests whose Host header is not localhost:<port> or 127.0.0.1:<port>
+  // (or a public hostname listed in ALLOWED_HOSTS / RENDER_EXTERNAL_HOSTNAME when deployed)
   app.use((req, res, next) => {
     const boundPort = server.address()?.port;
-    if (!isAllowedLocalHost(req.headers.host, boundPort)) {
+    if (!isAllowedLocalHost(req.headers.host, boundPort) && !isAllowedExtraHost(req.headers.host)) {
       return res.status(403).json({ error: 'Forbidden: invalid Host header' });
     }
     return next();
+  });
+
+  // Login for a deployed copy: HTTP Basic when DASHBOARD_PASSWORD is set (the server refuses to listen
+  // publicly without it). Locally, with no password, this does nothing.
+  app.use((req, res, next) => {
+    if (basicAuthOk(req.headers.authorization)) return next();
+    res.set('WWW-Authenticate', 'Basic realm="Tredye", charset="UTF-8"');
+    return res.status(401).send('Login required');
   });
 
   // Gzip / Deflate compression for all HTML, CSS, JS, fonts, and API JSON (skip SSE stream)

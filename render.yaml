@@ -1,0 +1,21 @@
+# Render blueprint for the Tredye terminal. Secrets are NOT stored here: set them in the Render dashboard.
+services:
+  - type: web
+    name: tredye-terminal
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm run start
+    healthCheckPath: /healthz
+    # The poll loop, the 10:00 lock and the scorecard need an always-on instance:
+    # free web services sleep after ~15 min and lose their disk. Use "starter" or above.
+    plan: starter
+    envVars:
+      - key: DASHBOARD_PASSWORD   # required: the server refuses to listen publicly without it
+        sync: false
+      - key: DASHBOARD_USER       # optional, default "admin"
+        sync: false
+      - key: UPSTOX_ACCESS_TOKEN  # the Upstox analytics token; never commit it
+        sync: false
+    # To keep the SQLite history (shadow test) across restarts, add a Render Disk in the dashboard.
+    # A disk mounted over data/ hides the committed NSE files: the first boot re-downloads ~70 sessions
+    # and the weekly backtest re-runs once (about 25 minutes of CPU).

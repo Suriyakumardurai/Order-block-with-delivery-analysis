@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>(function(){try{var m=/(?:^|;\s*)ob_theme=(light|dark)(?:;|$)/.exec(document.cookie);var ov=m?m[1]:null;var mqL=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var mqD=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)');var sys=(mqL&&mqL.matches)?'light':(mqD&&mqD.matches)?'dark':'dark';var t=ov||sys;var r=document.documentElement;r.setAttribute('data-theme',t);r.style.colorScheme=t;var mc=document.querySelector('meta[name="color-scheme"]');if(mc)mc.content=ov||'light dark';}catch(e){}})();</script>
+  <title>Learning Agent · learns from every week of the market</title>
+  <link rel="stylesheet" href="/vendor/fonts.css">
+  <link rel="stylesheet" href="/theme-ob.css">
+  <link rel="stylesheet" href="/static/settings/settings.css">
+  <script defer src="/nav-rail.js"></script>
+  <style>
+    :root { --c1: #257de0; --c2: #f47230; --c3: #00b894; --grid: rgba(120,130,150,.18); }
+    [data-theme="dark"] { --c1: #338ced; --c2: #e76624; --c3: #00a888; --grid: rgba(160,175,200,.12); }
+    body.agent-page .settings-main { max-width: 1280px; width: 100%; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .muted { color: var(--s-muted); }
+    .pos { color: var(--s-accent) !important; }
+    .neg { color: var(--s-err) !important; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .kpi { background: var(--s-raised); border: 1px solid var(--s-border); border-radius: 8px; padding: 10px 12px; }
+    .kpi .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); }
+    .kpi .v { font-family: var(--f-num, monospace); font-size: 22px; margin-top: 4px; color: var(--s-ink); }
+    .kpi .s { font-size: 11px; color: var(--s-muted); margin-top: 3px; line-height: 1.35; }
+    .verdict { border-radius: 10px; padding: 14px 16px; border: 1px solid var(--s-border); background: var(--s-raised); font-size: 14px; line-height: 1.55; }
+    .verdict b.big { font-size: 18px; }
+    .verdict.miss { border-color: var(--s-err); }
+    .verdict.hit { border-color: var(--s-accent); }
+    .prog { height: 8px; border-radius: 4px; background: var(--s-border); overflow: hidden; margin-top: 8px; }
+    .prog i { display: block; height: 100%; background: var(--c1); border-radius: 4px; transition: width .6s; }
+    .call { border: 1px solid var(--s-border); border-radius: 10px; padding: 14px 16px; background: var(--s-raised); }
+    .call h3 { margin: 0 0 6px; font-size: 16px; }
+    .call .act { font-size: 20px; font-weight: 700; margin: 4px 0 8px; }
+    .tw { overflow-x: auto; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.t th, table.t td { padding: 6px 8px; border-bottom: 1px solid var(--s-border); text-align: right; white-space: nowrap; }
+    table.t th:first-child, table.t td:first-child { text-align: left; }
+    table.t td.l, table.t th.l { text-align: left; }
+    table.t th { font-weight: 600; color: var(--s-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    table.t td { font-family: var(--f-num, monospace); color: var(--s-ink); }
+    table.t tr.cur td { background: rgba(37,125,224,.07); }
+    .chip { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; font-family: inherit; }
+    .chip.ok { color: var(--s-accent); }
+    .chip.bad { color: var(--s-err); }
+    .chip.mute { color: var(--s-muted); }
+    .chart { position: relative; width: 100%; }
+    .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart .tip { position: absolute; pointer-events: none; background: var(--s-raised); border: 1px solid var(--s-border); border-radius: 6px; padding: 6px 9px; font-size: 12px; color: var(--s-ink); box-shadow: 0 4px 14px rgba(0,0,0,.25); white-space: nowrap; display: none; z-index: 5; font-family: var(--f-num, monospace); }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--s-ink); margin: 4px 0 6px; }
+    .legend span::before { content: ''; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--sw); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+    details.how summary { cursor: pointer; color: var(--s-ink); font-weight: 600; margin: 4px 0; }
+    details.how p, details.how li { font-size: 13px; line-height: 1.6; color: var(--s-ink); }
+    .picks td.sym { font-family: inherit; font-weight: 700; }
+    .small { font-size: 12px; }
+    .mw-form { display: grid; grid-template-columns: 220px 1fr auto; gap: 12px; align-items: end; }
+    @media (max-width: 900px) { .mw-form { grid-template-columns: 1fr; } }
+    .mw-form label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); margin-bottom: 4px; }
+    .mw-in { width: 100%; box-sizing: border-box; background: var(--s-bg, transparent); color: var(--s-ink); border: 1px solid var(--s-border); border-radius: 6px; padding: 8px 10px; font: 14px var(--f-num, monospace); }
+    textarea.mw-in { min-height: 38px; height: 38px; resize: vertical; }
+    .mw-in:focus { outline: 2px solid var(--c1); outline-offset: 0; }
+    .mw-btn { background: var(--c1); color: #fff; border: 0; border-radius: 6px; padding: 9px 16px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .mw-btn:disabled { opacity: .6; cursor: wait; }
+    input.px { width: 92px; text-align: right; padding: 3px 6px; font-size: 13px; }
+    .mw-warn { border-left: 3px solid var(--s-err); padding: 6px 10px; margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--s-ink); background: rgba(231,102,36,.06); border-radius: 0 6px 6px 0; }
+    .side-BUY { color: var(--s-accent); font-weight: 700; }
+    .side-SELL { color: var(--s-err); font-weight: 700; }
+    .side-KEEP, .side-SKIP { color: var(--s-muted); font-weight: 700; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; border-bottom: 1px solid var(--s-border); }
+    .tab { background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--s-muted); padding: 10px 16px; font: 700 14px inherit; font-family: inherit; cursor: pointer; margin-bottom: -1px; }
+    .tab small { display: block; font-weight: 400; font-size: 11px; margin-top: 2px; }
+    .tab:hover { color: var(--s-ink); }
+    .tab[aria-selected="true"] { color: var(--s-ink); border-bottom-color: var(--c1); }
+    .tab:focus-visible { outline: 2px solid var(--c1); outline-offset: -2px; }
+    .srcline { margin: 0 0 10px; }
+    .tabpane[hidden] { display: none; }
+    .mw-top { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: end; }
+    @media (max-width: 800px) { .mw-top { grid-template-columns: 1fr; } }
+    .mw-top label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); margin-bottom: 4px; }
+    .pp-start label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); margin-bottom: 4px; }
+    .hold-head { margin: 14px 0 6px; font-size: 13px; }
+    .hrow { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 8px; margin-bottom: 6px; align-items: center; }
+    .hrow .mw-in { padding: 6px 8px; font-size: 13px; }
+    .hrow .x { background: transparent; border: 1px solid var(--s-border); color: var(--s-muted); border-radius: 6px; width: 32px; height: 32px; cursor: pointer; }
+    .hrow .x:hover { color: var(--s-err); border-color: var(--s-err); }
+    .hcols { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--s-muted); margin-bottom: 4px; }
+    .hcols span:last-child { width: 32px; }
+    .banner { border: 1px solid var(--s-border); border-left: 5px solid var(--c1); border-radius: 10px; padding: 14px 16px; background: var(--s-raised); margin-bottom: 14px; }
+    .banner .big { font-size: 20px; font-weight: 800; line-height: 1.3; }
+    .banner .when { margin-top: 6px; font-size: 14px; line-height: 1.55; }
+    .banner.idle { border-left-color: var(--s-muted); }
+    .ord { border: 1px solid var(--s-border); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: var(--s-raised); }
+    .ord.BUY { border-left: 5px solid var(--s-accent); }
+    .ord.SELL { border-left: 5px solid var(--s-err); }
+    .ord.KEEP, .ord.SKIP { border-left: 5px solid var(--s-muted); }
+    .ord-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+    .badge { font-size: 12px; font-weight: 800; letter-spacing: .06em; padding: 3px 9px; border-radius: 5px; color: #fff; background: var(--s-muted); }
+    .badge.BUY { background: var(--s-accent); }
+    .badge.SELL { background: var(--s-err); }
+    .ord-sym { font-size: 18px; font-weight: 800; }
+    .ord-big { margin-left: auto; font-size: 16px; font-weight: 700; font-family: var(--f-num, monospace); }
+    .lv { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 14px; margin-top: 10px; }
+    .lv > div { font-size: 13px; line-height: 1.4; }
+    .lv .k { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--s-muted); }
+    .lv .v { font-family: var(--f-num, monospace); font-size: 15px; font-weight: 700; }
+    .ord .why { margin-top: 10px; font-size: 13px; line-height: 1.55; color: var(--s-ink); }
+    .totals { display: flex; gap: 22px; flex-wrap: wrap; margin: 6px 0 10px; font-size: 14px; }
+    .totals b { font-family: var(--f-num, monospace); }
+    .steps { font-size: 13px; line-height: 1.65; }
+    .steps li { margin-bottom: 4px; }
+    .chip.live { color: var(--s-accent); }
+    .btn-ui.primary, .btn-primary { background: var(--c1); color: #fff; border: 0; }
+    .pp-start { display: grid; grid-template-columns: 220px auto auto 1fr; gap: 10px; align-items: end; }
+    @media (max-width: 800px) { .pp-start { grid-template-columns: 1fr; } }
+    .grid2 .card-section { margin: 0; }
+  </style>
+</head>
+<body class="has-ob-rail settings-page agent-page">
+  <main class="settings-main">
+    <header class="settings-header">
+      <div class="settings-title-wrap">
+        <h1>Learning Agent</h1>
+        <span id="status" class="status-pill">Loading…</span>
+      </div>
+      <div class="row">
+        <a href="/app/scorecard" class="btn-ui">Scorecard</a>
+        <a href="/app/orderblock#delivery" class="btn-ui">Delivery scanner</a>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Agent views">
+      <button class="tab" role="tab" data-tab="real" id="tabReal">Real money <small>what to buy &amp; sell</small></button>
+      <button class="tab" role="tab" data-tab="paper" id="tabPaper">Paper trading <small>practice with fake money</small></button>
+      <button class="tab" role="tab" data-tab="learn" id="tabLearn">Learning record <small>how the brains trained</small></button>
+    </nav>
+    <p class="srcline small muted" id="srcLine">Loading…</p>
+
+    <!-- ============================================================ REAL -->
+    <div id="tab-real" class="tabpane" hidden>
+      <section class="card-section">
+        <div class="card-head"><h2>1 · Your money</h2><span class="muted small">saved only in this browser · nothing is ever bought or sold for you</span></div>
+        <div class="mw-top">
+          <div><label for="rlCash">Cash I can invest (₹)</label><input id="rlCash" class="mw-in" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 10000"></div>
+          <div class="muted small mw-hint">The brains learned on wallets of ₹5,000 to ₹20,000. Other sizes work too: the stock ranking is the same, only how much to trade versus hold was learned at that size.</div>
+        </div>
+        <div class="hold-head"><b>Stocks I already own</b> <span class="muted small">(leave empty if none) · only F&amp;O-list stocks and NIFTYBEES are understood</span></div>
+        <div id="rlHold"></div>
+        <div class="row" style="margin-top:8px"><button id="rlAdd" class="btn-ui" type="button">+ Add a stock I own</button></div>
+      </section>
+
+      <section class="card-section">
+        <div class="card-head"><h2>2 · This week's plan</h2><span class="muted small" id="rlStamp"></span></div>
+        <div id="rlOut"><p class="muted">Enter your cash above to get the plan.</p></div>
+      </section>
+    </div>
+
+    <!-- ============================================================ PAPER -->
+    <div id="tab-paper" class="tabpane" hidden>
+      <section class="card-section">
+        <div class="card-head"><h2>Paper account</h2><span class="muted small">same brains, same real market, fake money · you set the amount</span></div>
+        <div id="ppTop"></div>
+      </section>
+      <div id="ppBody"></div>
+    </div>
+
+    <!-- ============================================================ LEARNING RECORD -->
+    <div id="tab-learn" class="tabpane" hidden>
+      <section class="card-section">
+        <p class="help-text small" style="margin:0">This is how the agents <b>trained</b>: eight brains lived through every week since 2009 on ₹10,000 practice wallets, predicting first and learning from the real outcome afterwards. Their knowledge is shared by the Real and Paper tabs; the money in those tabs is yours and separate from the numbers below.</p>
+      </section>
+    <section class="card-section">
+      <div id="verdict" class="verdict">Loading…</div>
+      <div id="progWrap" hidden>
+        <div class="row small muted" style="margin-top:10px"><span id="progText"></span></div>
+        <div class="prog"><i id="progBar" style="width:0"></i></div>
+      </div>
+    </section>
+
+    <section class="card-section">
+      <div class="card-head"><h2>Live record: weeks nobody had seen</h2><span class="muted small">the only fully honest test · starts when history runs out</span></div>
+      <div id="liveRec" class="help-text">Waiting for the first live week…</div>
+    </section>
+
+    <section class="card-section">
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section class="card-section">
+      <div class="card-head"><h2>₹10,000 that followed the agent every week</h2><span class="muted small">log scale · after all charges · recharges NOT added back</span></div>
+      <div class="legend" id="eqLegend"></div>
+      <div class="chart" id="eqChart"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card-section">
+        <div class="card-head"><h2>Is the brain learning?</h2><span class="muted small">ranking skill, 26-week average</span></div>
+        <p class="help-text small">How well its predicted order of stocks matched the real order next week (rank correlation). 0 = no skill (a coin flip); above 0.05 is useful; above 0.10 is rare.</p>
+        <div class="chart" id="icChart"></div>
+      </section>
+      <section class="card-section">
+        <div class="card-head"><h2>Last 52 weeks vs the +1.5 % target</h2><span class="muted small">one bar per week</span></div>
+        <p class="help-text small">Bars above the dashed line hit the target. Bars below zero lost money.</p>
+        <div class="chart" id="wkChart"></div>
+      </section>
+    </div>
+
+    <section class="card-section">
+      <div class="card-head"><h2>Year by year</h2></div>
+      <div class="tw"><table class="t" id="yearly"></table></div>
+    </section>
+
+    <section class="card-section">
+      <div class="card-head"><h2>The Council and its agents</h2><span class="muted small">they learn side by side; the Council trades on their average; ★ = best single agent over the last 52 weeks</span></div>
+      <div class="tw"><table class="t" id="agents"></table></div>
+    </section>
+
+    <section class="card-section">
+      <div class="card-head"><h2>Generations</h2><span class="muted small">a generation ends when the wallet falls to ₹5,000 → punished, recharged to ₹10,000</span></div>
+      <div class="tw"><table class="t" id="gens"></table></div>
+    </section>
+
+    <section class="card-section">
+      <div class="card-head"><h2>The Council's recent weeks: predicted vs what happened</h2></div>
+      <div class="tw"><table class="t" id="recent"></table></div>
+    </section>
+
+    <section class="card-section">
+      <details class="how" open>
+        <summary>How it works, in plain words</summary>
+        <ol>
+          <li><b>It starts as a baby.</b> Eight agents start in December 2009 with ₹10,000 of practice money each and brains that know nothing (random weights). Early on they explore by trying random choices.</li>
+          <li><b>Every Friday after the close</b> each agent looks at the 220 F&amp;O stocks: 36 numbers per stock (returns over 1–120 days, volatility, distance from moving averages, RSI, 52-week range, volume, <b>delivery %</b> and its change, relative strength, sector, market trend and breadth). Its <b>stock brain</b> predicts each stock's next-week return. It has three outputs per stock: the expected return vs the market, the chance to beat the market, and a <b>rank score</b> (where the stock will finish among all stocks that week). Stocks are chosen by the rank score, which is trained on finishing positions, so one freak +40 % week cannot throw the brain off. Its <b>money brain</b> decides: stay in cash, <b>hold</b> what it has without trading, top 2 / 3 / 5, top 3 with half the money, or put everything in a <b>NIFTY 50 ETF</b>.</li>
+          <li><b>The Council.</b> One more wallet asks all the agents each week and trades on their <b>average</b> opinion: their rank scores pick the stocks and their money brains vote on how much to invest. Averaging separately trained brains cancels part of each one's noise: in every test the Council ranked stocks better than any single agent, and 8 agents beat 4. It is the main record on this page and the call at the top, so nobody picks the luckiest agent afterwards.</li>
+          <li><b>Learning harder, not memorising.</b> The stock brain also learns where each stock finishes over the next <b>4 weeks</b> (a steadier signal than one week), but only once those 4 weeks have really passed. While training, a little random noise is added to its inputs so it cannot memorise history. The money brain uses Double-DQN, which stops it trusting over-optimistic guesses.</li>
+          <li><b>Profit-taking.</b> When a wallet reaches ₹20,000 the profit is banked and the wallet goes back to ₹10,000, so it always trades a small wallet like yours, where every ₹21.83 charge matters.</li>
+          <li><b>Fewer sales.</b> A stock it already holds is kept while it stays near the top of the ranking, instead of being sold the moment it slips a place. Each sale costs STT and ₹21.83 DP.</li>
+          <li><b>Monday open:</b> it buys whole shares at the real opening price and pays real delivery charges (STT, stamp duty, exchange fees, GST and ₹21.83 DP per stock sold).</li>
+          <li><b>Next Monday open:</b> the market reveals what really happened. Because this is history, the answer comes at once ("time travel"), but <b>only after</b> the agent has locked its decision: the code refuses to show a week's result before the decision for that week exists. So every number on this page is a prediction made <b>before</b> its answer was known.</li>
+          <li><b>It learns from the gap</b> between prediction and reality. The stock brain is trained by backpropagation on every stock's real outcome. Its memory replays the weeks it got most wrong more often. The money brain is trained by reinforcement learning (a Deep Q-Network): reward = the wallet's real weekly change after charges, minus a penalty when losses deepen, minus a big penalty for going bust.</li>
+          <li><b>Going bust</b> (wallet ≤ ₹5,000) ends a generation. The agent is punished, studies the weeks that led to the crash, and is recharged to ₹10,000. If a sibling is doing better, it copies that sibling's brain and slightly changes its own learning settings (population-based training). Then a new generation starts.</li>
+          <li><b>It never stops.</b> After reaching today it waits for each new NSE session, keeps learning from its memory in between, and makes a new call every Friday evening.</li>
+        </ol>
+        <p><b>About "RLHF":</b> here the feedback comes from the market itself, not from a person rating answers, so technically this is reinforcement learning with the market as the teacher. The learning is real: real weights, real gradients, real rewards, nothing hand-tuned to the result.</p>
+        <p><b>What testing taught us (2010–2018, each idea tried with 3 different random starts):</b> the brains really do rank stocks better than chance, about 10 standard errors above zero in every run, and the Council always ranks better than any single agent. But at a ₹10,000–20,000 wallet the charges (₹21.83 DP per stock sold plus STT) are the biggest enemy. When the agents were forced to trade every week, charges added up to about twice the wallet over 9 years and the profit disappeared. Left free, the money brain learned by itself to <b>hold</b> most weeks and trade rarely. That is why it often shows "Hold: no trades this week". One bug made results depend on luck: with nothing held, "Hold" meant sitting in cash, and it once sat there a whole year. With that fixed, three random starts gave +21 % to +23 % a year over 2010–2018 (before: +9 % to +30 %).</p>
+        <p><b>Survivorship, measured:</b> every stock in the 2018 data is on today's F&amp;O list. Stocks that collapsed or left the list (DHFL, Jet Airways, RCom, Reliance Capital, Indiabulls Housing…) are not in the data at all, so the agents never got the chance to buy one before it crashed. Both the agent's history and the market line are flattered by this; the live record is the honest test.</p>
+        <p><b>Honest limits:</b> the stock list is today's F&amp;O list (stocks that later dropped out are missing, which flatters history slightly). Fills assume the opening price. Brokerage is assumed ₹0. A record can look good by luck, so read the number of weeks, the market comparison and the year-by-year table, not a single good stretch. Practice money only; not investment advice.</p>
+      </details>
+    </section>
+    </div><!-- /tab-learn -->
+  </main>
+
+  <script>
+  (function () {
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const inr = v => v == null ? '—' : '₹' + Math.round(v).toLocaleString('en-IN');
+    const pct = (v, d = 2) => v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d) + '%';
+    const cls = v => v == null ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+    const fmtDay = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+    const NS = 'http://www.w3.org/2000/svg';
+    let data = null;
+
+    function verdict(s) {
+      const f = s.follow || {};
+      const el = $('verdict');
+      if (!f.weeks) {
+        el.className = 'verdict';
+        el.innerHTML = '<b class="big">The agents are being born…</b><br>They will live through every week since 2009 in order, one prediction and one lesson per week. Results appear here as they go.';
+        return;
+      }
+      const hit = f.avgWeekPct != null && f.avgWeekPct >= 1.5;
+      el.className = 'verdict ' + (hit ? 'hit' : 'miss');
+      const yrs = (f.weeks / 52).toFixed(1);
+      el.innerHTML =
+        `<b class="big">Target +1.5 % every week: ${hit ? '<span class="pos">REACHED on average</span>' : '<span class="neg">NOT reached yet</span>'}</b><br>` +
+        `Over <b>${f.weeks}</b> weeks (${yrs} years) of predictions made before the answer was known, the <b>Council</b> (all the agents' combined opinion, one fixed rule, no picking a winner afterwards) turned ₹10,000 into <b>${inr(f.valuePer10k)}</b> after all charges. ` +
+        `Average week <b class="${cls(f.avgWeekPct)}">${pct(f.avgWeekPct)}</b>; <b>${f.hitTargetPct ?? '—'}%</b> of weeks made +1.5 % or more; ${f.upWeeksPct ?? '—'}% of weeks were up. Worst fall from a peak: <b class="neg">−${f.maxDdPct ?? '—'}%</b>. ` +
+        `Same weeks, equal-weight F&amp;O market: average week ${pct(s.market?.avgWeekPct)}. ` +
+        `<br><span class="muted small">Last 52 weeks: average ${pct(f.last52?.avgWeekPct)}, ${f.last52?.hitTargetPct ?? '—'}% of weeks at +1.5 %. Last 26: ${pct(f.last26?.avgWeekPct)}.` +
+        (s.followChampion?.weeks ? ` For comparison, switching each week to whichever single agent had the best last 52 weeks: ${inr(s.followChampion.valuePer10k)} (${pct(s.followChampion.cagrPct, 1)} a year).` : '') + `</span>`;
+    }
+
+    function status(s) {
+      const p = s.progress;
+      const pill = $('status');
+      const map = { building: 'Building its world…', history: 'Living through history', live: 'Live · learning every week', resuming: 'Resuming…', starting: 'Starting…', idle: 'Idle' };
+      pill.textContent = (map[s.phase] || s.phase) + (p && s.phase === 'history' ? ` · ${p.pct}%` : '');
+      pill.className = 'status-pill' + (s.phase === 'live' ? ' ok' : '');
+      const w = $('progWrap');
+      if (p && p.total && s.phase !== 'live') {
+        w.hidden = false;
+        $('progBar').style.width = p.pct + '%';
+        $('progText').textContent = `Week ${p.week} of ${p.total} · now living ${fmtDay(p.day)} · ${s.totalGenerations || 0} generations so far · ${(s.stats?.stockUpdates || 0).toLocaleString('en-IN')} brain updates`;
+      } else w.hidden = true;
+      if (s.lastError) pill.title = s.lastError;
+    }
+
+    function kpis(s) {
+      const f = s.follow || {};
+      const ch = (s.agents || []).find(a => a.council) || (s.agents || []).find(a => a.champion) || {};
+      const k = (label, v, sub, c = '') => `<div class="kpi"><div class="k">${label}</div><div class="v ${c}">${v}</div><div class="s">${sub}</div></div>`;
+      $('kpis').innerHTML =
+        k('Average week', pct(f.avgWeekPct), 'target +1.50 % · median ' + pct(f.medianWeekPct), cls(f.avgWeekPct)) +
+        k('Weeks ≥ +1.5 %', f.hitTargetPct == null ? '—' : f.hitTargetPct + '%', 'needed: every week') +
+        k('Yearly growth', pct(f.cagrPct, 1), 'compounded · market ' + pct(s.market?.cagrPct, 1), cls(f.cagrPct)) +
+        k('Worst drawdown', f.maxDdPct == null ? '—' : '−' + f.maxDdPct + '%', 'fall from a peak') +
+        k('Generations', s.totalGenerations ?? '—', 'lives across ' + ((s.agents || []).length - 1) + ' agents · busts recharged') +
+        k('Ranking skill', ch.ic26 == null ? '—' : ch.ic26.toFixed(3), 'Council, last 26 weeks · 0 = none') +
+        k('Top-5 beat market', ch.top5Hit26 == null ? '—' : ch.top5Hit26 + '%', 'Council\'s top 5 picks, 26 weeks · 50 % = luck') +
+        k('Brain updates', (s.stats?.stockUpdates || 0).toLocaleString('en-IN'), (s.stats?.graded || 0).toLocaleString('en-IN') + ' stock-weeks learned from' + (s.stats?.dreamBatches ? ' · ' + s.stats.dreamBatches.toLocaleString('en-IN') + ' dream batches' : ''));
+    }
+
+    /* ------------------------------------------------------------- charts (inline SVG) */
+    function svgEl(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+    function lineChart(host, rows, series, { log = false, h = 300, fmt = v => v, zero = null, refLine = null } = {}) {
+      host.innerHTML = '';
+      if (!rows.length) { host.innerHTML = '<p class="muted small">No data yet.</p>'; return; }
+      const W = Math.max(320, host.clientWidth || 800), H = h, m = { l: 62, r: 128, t: 10, b: 26 };
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' }, host);
+      const vals = [];
+      for (const r of rows) for (const s of series) { const v = r[s.key]; if (v != null && (!log || v > 0)) vals.push(v); }
+      if (zero != null) vals.push(zero);
+      if (refLine != null) vals.push(refLine);
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (lo === hi) { lo -= 1; hi += 1; }
+      const tf = v => log ? Math.log10(v) : v;
+      const pad = (tf(hi) - tf(lo)) * 0.06;
+      const y0 = tf(lo) - pad, y1 = tf(hi) + pad;
+      const X = i => m.l + (i / Math.max(1, rows.length - 1)) * (W - m.l - m.r);
+      const Y = v => m.t + (1 - (tf(v) - y0) / (y1 - y0)) * (H - m.t - m.b);
+      const ticks = [];
+      if (log) { for (let e = Math.floor(y0); e <= Math.ceil(y1); e++) for (const k of [1, 2, 5]) { const v = k * Math.pow(10, e); if (tf(v) >= y0 && tf(v) <= y1) ticks.push(v); } }
+      else { const step = niceStep((y1 - y0) / 5); for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) ticks.push(+v.toFixed(6)); }
+      const g = svgEl('g', {}, svg);
+      for (const v of ticks) {
+        svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--grid)', 'stroke-width': 1 }, g);
+        const t = svgEl('text', { x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--s-muted)' }, g); t.textContent = fmt(v);
+      }
+      if (refLine != null) svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(refLine), y2: Y(refLine), stroke: 'var(--s-muted)', 'stroke-dasharray': '4 4', 'stroke-width': 1 }, g);
+      // x labels: years
+      let lastY = '';
+      rows.forEach((r, i) => { const yr = String(r.d).slice(0, 4); if (yr !== lastY && i > 0 && (+yr % 2 === 0 || rows.length < 120)) { const t = svgEl('text', { x: X(i), y: H - 6, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--s-muted)' }, g); t.textContent = yr; } lastY = yr; });
+      const ends = [];
+      for (const s of series) {
+        let d = '', on = false;
+        rows.forEach((r, i) => { const v = r[s.key]; if (v == null || (log && v <= 0)) { on = false; return; } d += (on ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); on = true; });
+        svgEl('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+        for (let i = rows.length - 1; i >= 0; i--) { const v = rows[i][s.key]; if (v != null && (!log || v > 0)) { ends.push({ x: X(i) + 6, y: Y(v) + 4, text: s.label + ' ' + fmt(v) }); break; } }
+      }
+      // direct labels at the line ends, pushed apart so they never overlap
+      ends.sort((a, b) => a.y - b.y);
+      for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 14) ends[k].y = ends[k - 1].y + 14;
+      for (const e of ends) { const t = svgEl('text', { x: e.x, y: e.y, 'font-size': 11, fill: 'var(--s-ink)' }, svg); t.textContent = e.text; }
+      // hover layer: crosshair + tooltip
+      const tip = document.createElement('div'); tip.className = 'tip'; host.appendChild(tip);
+      const cross = svgEl('line', { y1: m.t, y2: H - m.b, stroke: 'var(--s-muted)', 'stroke-width': 1, opacity: 0 }, svg);
+      const dots = series.map(s => svgEl('circle', { r: 4, fill: s.color, stroke: 'var(--s-raised)', 'stroke-width': 2, opacity: 0 }, svg));
+      const hit = svgEl('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }, svg);
+      const move = ev => {
+        const box = svg.getBoundingClientRect(); const px = (ev.clientX - box.left) * (W / box.width);
+        const i = Math.max(0, Math.min(rows.length - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * (rows.length - 1))));
+        const r = rows[i]; cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('opacity', 0.6);
+        let html = `<b>${fmtDay(r.d)}</b>`;
+        series.forEach((s, k) => { const v = r[s.key]; if (v == null) { dots[k].setAttribute('opacity', 0); return; } dots[k].setAttribute('cx', X(i)); dots[k].setAttribute('cy', Y(v)); dots[k].setAttribute('opacity', 1); html += `<br><span style="color:${s.color}">●</span> ${s.label}: ${fmt(v)}`; });
+        if (r.r != null) html += `<br><span class="muted">week ${r.r > 0 ? '+' : ''}${r.r}%</span>`;
+        tip.innerHTML = html; tip.style.display = 'block';
+        const left = (X(i) / W) * box.width; tip.style.left = Math.min(box.width - tip.offsetWidth - 4, Math.max(0, left + 12)) + 'px'; tip.style.top = '8px';
+      };
+      hit.addEventListener('mousemove', move);
+      hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('opacity', 0); dots.forEach(d => d.setAttribute('opacity', 0)); });
+    }
+    function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+
+    function weekBars(host, rows) {
+      host.innerHTML = '';
+      if (!rows.length) { host.innerHTML = '<p class="muted small">No weeks yet.</p>'; return; }
+      const W = Math.max(320, host.clientWidth || 600), H = 240, m = { l: 46, r: 10, t: 10, b: 22 };
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' }, host);
+      const vals = rows.map(r => r.r);
+      let lo = Math.min(-2, ...vals), hi = Math.max(2.5, ...vals);
+      const Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+      const bw = (W - m.l - m.r) / rows.length;
+      const step = niceStep((hi - lo) / 5);
+      for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+        svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--grid)' }, svg);
+        const t = svgEl('text', { x: m.l - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--s-muted)' }, svg); t.textContent = (+v.toFixed(2)) + '%';
+      }
+      const tip = document.createElement('div'); tip.className = 'tip'; host.appendChild(tip);
+      rows.forEach((r, i) => {
+        const x = m.l + i * bw + 1, w = Math.max(1, bw - 2);
+        const yA = Y(Math.max(0, r.r)), yB = Y(Math.min(0, r.r));
+        const met = r.r >= 1.5;
+        const bar = svgEl('rect', { x, y: yA, width: w, height: Math.max(1, yB - yA), rx: Math.min(2, w / 2), fill: met ? 'var(--c1)' : r.r >= 0 ? 'var(--c3)' : 'var(--c2)' }, svg);
+        const hitbox = svgEl('rect', { x: m.l + i * bw, y: m.t, width: bw, height: H - m.t - m.b, fill: 'transparent' }, svg);
+        hitbox.addEventListener('mousemove', () => { bar.setAttribute('opacity', 0.75); tip.innerHTML = `<b>${fmtDay(r.d)}</b><br>week ${pct(r.r)} · ${met ? 'target hit' : 'target missed'}`; tip.style.display = 'block'; const box = svg.getBoundingClientRect(); tip.style.left = Math.min(box.width - tip.offsetWidth - 4, (x / W) * box.width + 8) + 'px'; tip.style.top = '6px'; });
+        hitbox.addEventListener('mouseleave', () => { bar.setAttribute('opacity', 1); tip.style.display = 'none'; });
+      });
+      svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: 'var(--s-muted)' }, svg);
+      svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(1.5), y2: Y(1.5), stroke: 'var(--s-ink)', 'stroke-dasharray': '5 4' }, svg);
+      const t = svgEl('text', { x: W - m.r, y: Y(1.5) - 5, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--s-ink)' }, svg); t.textContent = 'target +1.5%';
+      const hitN = rows.filter(r => r.r >= 1.5).length;
+      const cap = document.createElement('div'); cap.className = 'legend';
+      cap.innerHTML = `<span style="--sw:var(--c1)">hit target (${hitN})</span><span style="--sw:var(--c3)">up, below target (${rows.filter(r => r.r >= 0 && r.r < 1.5).length})</span><span style="--sw:var(--c2)">lost (${rows.filter(r => r.r < 0).length})</span>`;
+      host.appendChild(cap);
+    }
+
+    function tables(s) {
+      $('yearly').innerHTML = '<tr><th class="l">Year</th><th>Weeks</th><th>Average week</th><th>Weeks ≥ +1.5 %</th><th>Agent year</th><th>Market year</th><th>Ranking skill</th><th>Top-5 beat mkt</th></tr>' +
+        (s.yearly || []).map(y => `<tr><td class="l">${y.year}</td><td>${y.weeks}</td><td class="${cls(y.avgWeekPct)}">${pct(y.avgWeekPct)}</td><td>${y.hitTargetPct ?? '—'}%</td><td class="${cls(y.yearPct)}">${pct(y.yearPct, 1)}</td><td class="${cls(y.marketPct)}">${pct(y.marketPct, 1)}</td><td>${y.ic == null ? '—' : y.ic.toFixed(3)}</td><td>${y.top5HitPct ?? '—'}%</td></tr>`).join('');
+
+      $('agents').innerHTML = '<tr><th class="l">Agent</th><th>Generation</th><th>Busts</th><th>Wallet now</th><th>Banked</th><th>Last 52 wk avg</th><th>Weeks ≥ 1.5 %</th><th>Skill (26 wk)</th><th>Explore</th><th class="l">Learning settings</th><th class="l">Holding</th></tr>' +
+        (s.agents || []).map(a => `<tr class="${a.council ? 'cur' : ''}"><td class="l">${a.champion ? '★ ' : ''}${a.council ? '<b>' : ''}${esc(a.name)}${a.council ? '</b>' : ''} <span class="muted">${esc(a.id)}</span></td><td>${a.generation}</td><td>${a.busts}</td><td>${inr(a.wallet)}</td><td title="profit taken out at ₹20,000 (${a.skims || 0} times)">${a.banked ? inr(a.banked) : '—'}</td><td class="${cls(a.last52.avgWeekPct)}">${pct(a.last52.avgWeekPct)}</td><td>${a.last52.hitTargetPct ?? '—'}%</td><td>${a.ic26 == null ? '—' : a.ic26.toFixed(3)}</td><td>${Math.round((a.eps || 0) * 100)}%</td><td class="l small">${a.council ? 'no brain of its own: average of the others' : `lr ${a.hyper.lr.toExponential(1)} · risk ${a.hyper.lambda} · future ${a.hyper.gamma} · ${a.hyper.hidden.join('×')}`}</td><td class="l small">${a.holdings.map(h => esc(h.sym) + ' ' + inr(h.value)).join(', ') || 'cash'}</td></tr>`).join('');
+
+      $('gens').innerHTML = '<tr><th class="l">Agent</th><th>Gen</th><th class="l">Lived</th><th>Weeks</th><th>Peak</th><th>End</th><th>Average week</th><th>Weeks ≥ 1.5 %</th><th class="l">How it began</th></tr>' +
+        (s.generations || []).slice(0, 40).map(g => `<tr class="${g.current ? 'cur' : ''}"><td class="l">${esc(g.name)}</td><td>${g.n}</td><td class="l">${fmtDay(g.startDay)} → ${g.current ? '<b>alive</b>' : fmtDay(g.endDay)}</td><td>${g.weeks}</td><td>${inr(g.peak)}</td><td class="${g.current ? '' : 'neg'}">${inr(g.end)}${g.current ? '' : ' 💥'}</td><td class="${cls(g.avgWeekPct)}">${pct(g.avgWeekPct, 3)}</td><td>${g.hitTargetPct ?? '—'}%</td><td class="l small">${g.n === 1 ? 'born with a random brain' : esc(g.note || '')}</td></tr>`).join('');
+
+      $('recent').innerHTML = '<tr><th class="l">Decided</th><th class="l">Gen</th><th class="l">Action</th><th class="l">Picks: predicted → actual (vs market)</th><th>Market</th><th>Wallet week</th><th>Skill</th></tr>' +
+        (s.recent || []).map(e => `<tr><td class="l">${fmtDay(e.day)}</td><td class="l">${e.gen}</td><td class="l">${esc(e.actionLabel)}${e.explored ? ' <span class="chip mute">explore</span>' : ''}</td><td class="l small">${e.picks.map(p => `<b>${esc(p.sym)}</b> ${pct(p.pred, 1)} → ${p.ret == null ? '<span class="muted">pending</span>' : `<span class="${cls(p.ret - (e.mkt ?? 0))}">${pct(p.ret, 1)}</span>`}`).join(' · ') || 'cash'}</td><td class="${cls(e.mkt)}">${pct(e.mkt)}</td><td class="${cls(e.weekRet)}">${e.weekRet == null ? '<span class="muted">pending</span>' : pct(e.weekRet)}</td><td>${e.ic == null ? '—' : e.ic.toFixed(2)}</td></tr>`).join('');
+    }
+
+    function charts(s) {
+      const rows = s.curve || [];
+      const series = [
+        { key: 'follow', label: 'Agent', color: 'var(--c1)' },
+        { key: 'mkt', label: 'F&O market', color: 'var(--c2)' },
+        { key: 'nifty', label: 'NIFTY 50', color: 'var(--c3)' },
+      ];
+      $('eqLegend').innerHTML = series.map(x => `<span style="--sw:${x.color}">${x.label}${x.key === 'nifty' ? ' (data from 2015)' : x.key === 'mkt' ? ' (equal-weight, no charges)' : ' (the Council, after charges)'}</span>`).join('');
+      lineChart($('eqChart'), rows, series, { log: true, fmt: v => v >= 1e5 ? '₹' + (v / 1e5).toFixed(1) + 'L' : '₹' + Math.round(v).toLocaleString('en-IN'), refLine: 10000 });
+      lineChart($('icChart'), rows.filter(r => r.ic26 != null), [{ key: 'ic26', label: 'skill', color: 'var(--c1)' }], { h: 220, fmt: v => (+v).toFixed(2), zero: 0, refLine: 0 });
+      weekBars($('wkChart'), rows.slice(-52));
+    }
+
+    function liveRecord(s) {
+      const L = s.liveRecord;
+      const el = $('liveRec');
+      if (!L) { el.innerHTML = 'Starts once the agents have lived through all of history.'; return; }
+      if (!L.weeks) {
+        el.innerHTML = `Live since the decision of <b>${fmtDay(L.since)}</b>. No live week has finished yet. Every week from here on is a real test: the agents' design never saw these weeks.`;
+        return;
+      }
+      const bars = (L.weeksList || []).map(w => `<span class="chip ${w.r >= 1.5 ? 'ok' : w.r >= 0 ? '' : 'bad'}" title="${fmtDay(w.d)}">${pct(w.r)}</span>`).join(' ');
+      el.innerHTML =
+        `Since <b>${fmtDay(L.since)}</b>: <b>${L.weeks}</b> live week${L.weeks === 1 ? '' : 's'} · average <b class="${cls(L.avgWeekPct)}">${pct(L.avgWeekPct)}</b> a week · ` +
+        `${L.hitTargetPct ?? '—'}% of weeks at +1.5 % · total ${pct(L.compoundPct)} · worst fall −${L.maxDdPct ?? 0}% · ` +
+        `same weeks: F&amp;O market ${pct(L.market?.compoundPct)}, NIFTY ${pct(L.nifty?.compoundPct)}.` +
+        (L.weeks < 26 ? ' <span class="muted">Fewer than 26 weeks is too short to judge; luck dominates.</span>' : '') +
+        `<div style="margin-top:8px">${bars}</div>`;
+    }
+
+    function render(s) {
+      data = s;
+      status(s);
+      verdict(s);
+      liveRecord(s);
+      kpis(s);
+      charts(s);
+      tables(s);
+      if (typeof srcLine === "function") srcLine();
+    }
+
+    /* ------------------------------------------------------------- shared helpers for the money tabs */
+    const px2 = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtDow = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' }) : '—';
+    const nowIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString();
+    const todayIST = () => nowIST().slice(0, 10);
+    // the planned buying morning is over once that day's market has closed (3:30 pm IST)
+    const buyDayOver = day => { const n = nowIST(); return n.slice(0, 10) > day || (n.slice(0, 10) === day && n.slice(11, 16) >= '15:30'); };
+    const SYMRE = /^[A-Z0-9&\-]{1,20}$/;
+    const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+    const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+    const recall = k => { try { const j = JSON.parse(localStorage.getItem(k)); return j && typeof j === 'object' ? j : {}; } catch { return {}; } };
+
+    function srcLine() {
+      const d = data?.data;
+      const a = lastAdvice;
+      const live = a?.live?.available ? '<b class="pos">live prices from your broker</b>' : 'no live price feed connected: prices shown are the last NSE close (type today\'s price to override)';
+      $('srcLine').innerHTML = d
+        ? `Signals come from NSE end-of-day files up to <b>${fmtDay(d.lastDay)}</b>, refreshed every evening · ${live}.`
+        : 'Loading…';
+    }
+
+    /* ------------------------------------------------------------- tabs */
+    const TABS = ['real', 'paper', 'learn'];
+    let activeTab = 'real';
+    function showTab(t) {
+      if (!TABS.includes(t)) t = 'real';
+      activeTab = t;
+      for (const x of TABS) {
+        $('tab-' + x).hidden = x !== t;
+        $('tab' + x[0].toUpperCase() + x.slice(1)).setAttribute('aria-selected', x === t ? 'true' : 'false');
+      }
+      try { history.replaceState(null, '', '#' + t); } catch { /* ignore */ }
+      if (t === 'paper') loadPaper();
+      if (t === 'learn' && data) charts(data);
+      if (t === 'real') realAsk();
+    }
+    for (const x of TABS) $('tab' + x[0].toUpperCase() + x.slice(1)).addEventListener('click', () => showTab(x));
+
+    /* ------------------------------------------------------------- REAL tab */
+    const RK = 'agent.real.v2';
+    const real = recall(RK);
+    real.cash = real.cash ?? '';
+    real.holdings = Array.isArray(real.holdings) ? real.holdings : [];
+    real.prices = real.prices && typeof real.prices === 'object' ? real.prices : {};
+    const saveReal = () => store(RK, real);
+    let lastAdvice = null;
+    let askSeq = 0;
+
+    // a price typed by the user is only trusted for 12 hours, then the live / closing price takes over again
+    function typedPrices() {
+      const out = {};
+      const now = Date.now();
+      for (const [k, v] of Object.entries(real.prices)) {
+        if (v && v.px > 0 && now - v.at < 12 * 3600e3) out[k] = v.px;
+        else delete real.prices[k];
+      }
+      return out;
+    }
+
+    function holdEditor() {
+      const el = $('rlHold');
+      if (!real.holdings.length) { el.innerHTML = '<p class="muted small" style="margin:0">None added. If you hold nothing, leave this empty.</p>'; return; }
+      el.innerHTML = '<div class="hcols"><span>Stock symbol</span><span>Shares you own</span><span>Bought at ₹ (optional)</span><span></span></div>' +
+        real.holdings.map((h, i) =>
+          `<div class="hrow"><input class="mw-in" data-i="${i}" data-f="sym" value="${esc(h.sym || '')}" placeholder="e.g. GAIL or NIFTYBEES" maxlength="20" aria-label="Stock symbol" autocapitalize="characters">` +
+          `<input class="mw-in" data-i="${i}" data-f="qty" type="number" min="1" step="1" value="${esc(h.qty ?? '')}" placeholder="10" aria-label="Shares">` +
+          `<input class="mw-in" data-i="${i}" data-f="avg" type="number" min="0" step="0.05" value="${esc(h.avg ?? '')}" placeholder="optional" aria-label="Average buy price">` +
+          `<button class="x" data-del="${i}" type="button" aria-label="Remove this stock">✕</button></div>`).join('');
+    }
+    const askSoon = debounce(() => realAsk(), 800);
+    $('rlHold').addEventListener('input', e => {
+      const t = e.target;
+      if (!t.dataset.f) return;
+      const h = real.holdings[+t.dataset.i];
+      if (!h) return;
+      h[t.dataset.f] = t.dataset.f === 'sym' ? t.value.toUpperCase().replace(/[^A-Z0-9&\-]/g, '') : t.value;
+      if (t.dataset.f === 'sym') t.value = h.sym;
+      saveReal();
+      askSoon();
+    });
+    $('rlHold').addEventListener('click', e => {
+      const b = e.target.closest('[data-del]');
+      if (!b) return;
+      real.holdings.splice(+b.dataset.del, 1);
+      saveReal();
+      holdEditor();
+      realAsk();
+    });
+    $('rlAdd').addEventListener('click', () => {
+      real.holdings.push({ sym: '', qty: '', avg: '' });
+      saveReal();
+      holdEditor();
+      $('rlHold').querySelector('.hrow:last-child input')?.focus();
+    });
+    $('rlCash').value = real.cash;
+    $('rlCash').addEventListener('input', () => { real.cash = $('rlCash').value; saveReal(); askSoon(); });
+
+    async function realAsk() {
+      const out = $('rlOut');
+      const cash = Number(real.cash || 0);
+      const holdings = [];
+      let unfinished = 0;
+      for (const h of real.holdings) {
+        const sym = String(h.sym || '').trim().toUpperCase();
+        const qty = Math.floor(Number(h.qty));
+        if (!sym && !h.qty) continue;
+        if (!SYMRE.test(sym) || !(qty > 0)) { unfinished++; continue; }
+        holdings.push({ sym, qty, avg: Number(h.avg) > 0 ? Number(h.avg) : undefined });
+      }
+      if (!(cash > 0) && !holdings.length) { out.innerHTML = '<p class="muted">Enter your cash above (and any stocks you already own) to get the plan.</p>'; $('rlStamp').textContent = ''; return; }
+      const mine = ++askSeq;
+      try {
+        const r = await fetch('/api/agent/advise', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cash, holdings, prices: typedPrices() }) });
+        const a = await r.json();
+        if (mine !== askSeq) return;
+        lastAdvice = a;
+        realRender(a, unfinished);
+        srcLine();
+      } catch (e) {
+        if (mine === askSeq) out.innerHTML = `<div class="mw-warn">Could not reach the agent: ${esc(e.message)}</div>`;
+      }
+    }
+
+    function sourceChip(o) {
+      if (o.pxSource === 'live') return '<span class="chip live" title="from your broker connection">live</span>';
+      if (o.pxSource === 'typed') return '<span class="chip mute" title="a price you typed (valid for 12 hours)">you typed</span> <a href="#" data-reset="' + esc(o.sym) + '" class="small">use live/close</a>';
+      return '<span class="chip mute" title="last NSE closing price: type today\'s price if you have it">last close</span>';
+    }
+    function priceBox(o) {
+      return `<input class="mw-in px" type="number" min="0" step="0.05" data-sym="${esc(o.sym)}" value="${o.px ?? ''}" placeholder="price" aria-label="${esc(o.sym)} price now"> ${sourceChip(o)}` +
+        (o.movedPct != null && Math.abs(o.movedPct) >= 0.5 ? `<div class="small muted">${o.movedPct > 0 ? 'up' : 'down'} ${Math.abs(o.movedPct)}% from the signal price ${px2(o.close)}</div>` : '');
+    }
+    const lv = (k, v, sub) => `<div><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div>`;
+
+    function orderCard(o, a) {
+      const sector = o.sector ? `<span class="muted small">${esc(o.sector)}</span>` : '';
+      const holdLine = lv('Hold until', fmtDow(o.holdUntil || a.holdUntil), 'sell at that day\'s market open');
+      const stop = o.stop != null ? lv('Emergency exit (stop-loss)', `${px2(o.stop)} <span class="neg">(${o.stopPct}%)</span>`, 'only if it crashes this far; kept wide on purpose') : '';
+      const tgt = o.target != null ? lv('Take profit (optional)', `${px2(o.target)} <span class="pos">(+${o.targetPct}%)</span>`, 'booking early rarely helped in our tests') : '';
+      const why = o.why ? `<div class="why">${esc(o.why)}</div>` : '';
+      if (o.side === 'BUY') {
+        const big = o.shares != null ? `${o.shares} share${o.shares === 1 ? '' : 's'} ≈ ${inr(o.value)}` : 'type the price →';
+        return `<div class="ord BUY"><div class="ord-head"><span class="badge BUY">BUY</span><span class="ord-sym">${esc(o.sym)}</span>${sector}<span class="ord-big">${big}</span></div>` +
+          `<div class="lv">${lv('Price now', priceBox(o))}${o.maxPx ? lv('Do not pay more than', px2(o.maxPx), 'use this as your limit price') : ''}${stop}${tgt}${holdLine}${o.charges != null ? lv('Charges to buy', '₹' + o.charges.toFixed(2)) : ''}</div>${why}</div>`;
+      }
+      if (o.side === 'SELL') {
+        return `<div class="ord SELL"><div class="ord-head"><span class="badge SELL">SELL</span><span class="ord-sym">${esc(o.sym)}</span>${sector}<span class="ord-big">${o.shares} share${o.shares === 1 ? '' : 's'} ≈ ${inr(o.value)}</span></div>` +
+          `<div class="lv">${lv('Price now', priceBox(o))}${o.plan ? lv('Versus what you paid', esc(o.plan)) : ''}${lv('Sell on', fmtDow(a.entryDay), 'at the market open')}${o.charges != null ? lv('Charges to sell', '₹' + o.charges.toFixed(2)) : ''}</div>${why}</div>`;
+      }
+      if (o.side === 'KEEP') {
+        return `<div class="ord KEEP"><div class="ord-head"><span class="badge">KEEP</span><span class="ord-sym">${esc(o.sym)}</span>${sector}<span class="ord-big">${o.shares} share${o.shares === 1 ? '' : 's'} ≈ ${inr(o.value)}</span></div>` +
+          `<div class="lv">${lv('Price now', priceBox(o))}${o.plan ? lv('Versus what you paid', esc(o.plan)) : ''}${stop}${tgt}${holdLine}</div>${why}</div>`;
+      }
+      return `<div class="ord SKIP"><div class="ord-head"><span class="badge">SKIP</span><span class="ord-sym">${esc(o.sym)}</span>${sector}<span class="ord-big">too expensive for your slot</span></div>${why}</div>`;
+    }
+
+    function planText(a) {
+      const L = [`Plan for ${fmtDow(a.entryDay)} (wallet ${inr(a.wallet)}) · ${a.headline}`];
+      for (const o of a.orders) {
+        if (o.side === 'BUY') L.push(`BUY ${o.shares ?? '?'} x ${o.sym} near ${px2(o.px)} (limit max ${px2(o.maxPx)})${o.stop != null ? `, emergency stop ${px2(o.stop)}` : ''}${o.target != null ? `, optional target ${px2(o.target)}` : ''}, hold until ${fmtDay(o.holdUntil || a.holdUntil)}`);
+        else if (o.side === 'SELL') L.push(`SELL ${o.shares} x ${o.sym} near ${px2(o.px)} at the open on ${fmtDay(a.entryDay)}`);
+        else if (o.side === 'KEEP') L.push(`KEEP ${o.shares} x ${o.sym} until ${fmtDay(o.holdUntil || a.holdUntil)}`);
+      }
+      L.push(`Charges about ₹${(a.charges || 0).toFixed(2)}, cash left about ${inr(a.cashAfter)}. Not investment advice.`);
+      return L.join('\n');
+    }
+
+    function realRender(a, unfinished) {
+      const el = $('rlOut');
+      const keep = document.activeElement?.matches?.('input.px') ? { sym: document.activeElement.dataset.sym, v: document.activeElement.value } : null;
+      if (!a || !a.ok) { el.innerHTML = `<div class="mw-warn">${esc(a?.error || 'no answer')}</div>`; return; }
+      $('rlStamp').textContent = `signals after the close of ${fmtDay(a.decisionDay)} · wallet ${inr(a.wallet)}`;
+      const acts = a.orders.filter(o => o.side !== 'SKIP');
+      const nothing = !a.orders.some(o => o.side === 'BUY' || o.side === 'SELL');
+      const passed = buyDayOver(a.entryDay);
+      const banner =
+        `<div class="banner ${nothing ? 'idle' : ''}"><div class="big">${nothing ? (acts.length ? 'Do nothing this week: keep what you hold.' : 'Stay in cash this week.') : esc(a.headline)}</div>` +
+        `<div class="when">${nothing ? '' : passed ? `The planned buying morning (<b>${fmtDow(a.entryDay)}</b>) is over. If you still want this, place it as a <b>Delivery / CNC</b> order at the <b>next market open</b>, only if the price is still close to the one below. ` : `Place these orders on <b>${fmtDow(a.entryDay)}</b> when the market opens (9:15 am), as <b>Delivery / CNC</b> orders. `}` +
+        `${acts.length ? `Hold until <b>${fmtDow(a.holdUntil)}</b>, then sell at the open. ` : ''}The next plan appears after Friday's market close.` +
+        `${a.entryKnown ? '' : ' <span class="muted">(dates assume no market holiday)</span>'}</div>` +
+        (passed ? `<div class="mw-warn">Safest option: wait. A fresh plan appears after this Friday's close. If a stock has run up since the signal price, skip it rather than chase it.</div>` : '') + '</div>';
+      const cards = a.orders.map(o => orderCard(o, a)).join('') || '<p>No orders: your money stays in cash this week.</p>';
+      const totals = `<div class="totals"><span>Charges about <b>₹${(a.charges || 0).toFixed(2)}</b></span><span>Cash left over about <b>${inr(a.cashAfter)}</b></span>` +
+        (a.roundTripCharges ? `<span class="muted">Buying and selling these costs about ₹${a.roundTripCharges}; the brains' expected one-week edge over the market is about ₹${a.expectedWeekVsMarket}.</span>` : '') + '</div>';
+      const warn = (a.warnings || []).map(w => `<div class="mw-warn">${esc(w)}</div>`).join('') + (unfinished ? '<div class="mw-warn">A stock row is not finished (needs a symbol and a number of shares), so it was left out.</div>' : '');
+      el.innerHTML = banner + cards + totals + warn +
+        `<div class="row" style="margin:12px 0"><button id="rlCopy" class="btn-ui" type="button">Copy plan as text</button><span id="rlCopied" class="muted small"></span></div>` +
+        `<details class="how"><summary>How to place these orders (step by step)</summary><ol class="steps">` +
+        `<li>Open your broker app and search the stock symbol.</li>` +
+        `<li>Choose <b>Buy</b>, product type <b>Delivery / CNC</b> (never intraday or margin), order type <b>Limit</b>, quantity as shown, and a limit price at or below "Do not pay more than".</li>` +
+        `<li>Place it on the planned day just after the market opens (9:15 am). If the price has run above the limit, skip that stock this week.</li>` +
+        `<li>Optional safety net: place a <b>stop-loss</b> sell order at the emergency level. It is deliberately far away (about 3 typical weekly moves) because in 17 years of tests, tight stops sold dips that later recovered and made results worse.</li>` +
+        `<li>On the "hold until" day, sell at the market open (or when the new plan says so), then come back for the next plan after Friday's close.</li>` +
+        `</ol></details>` +
+        `<p class="small muted" style="margin-top:8px">A learning program's practice view, not investment advice (not SEBI-registered). It can be wrong for many weeks in a row; only use money you can afford to lose. You place every order yourself.</p>`;
+      if (keep) {
+        const inp = el.querySelector(`input.px[data-sym="${CSS.escape(keep.sym)}"]`);
+        if (inp) { inp.value = keep.v; inp.focus(); }
+      }
+      el.querySelectorAll('input.px').forEach(inp => inp.addEventListener('input', () => {
+        const v = Number(inp.value);
+        if (v > 0) real.prices[inp.dataset.sym] = { px: v, at: Date.now() }; else delete real.prices[inp.dataset.sym];
+        saveReal();
+        askSoon();
+      }));
+      el.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); delete real.prices[b.dataset.reset]; saveReal(); realAsk(); }));
+      $('rlCopy').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(planText(a)); $('rlCopied').textContent = 'Copied.'; } catch { $('rlCopied').textContent = 'Copy not allowed by the browser.'; }
+      });
+    }
+    holdEditor();
+    setInterval(() => { if (activeTab === 'real' && !document.hidden && !document.activeElement?.matches?.('input')) realAsk(); }, 45000);
+
+    /* ------------------------------------------------------------- PAPER tab */
+    let paper = null;
+    const PK = 'agent.paper.cash';
+    async function loadPaper() {
+      try {
+        const r = await fetch('/api/agent/paper', { cache: 'no-store' });
+        paper = await r.json();
+        paperRender();
+      } catch (e) {
+        $('ppTop').innerHTML = `<div class="mw-warn">Could not reach the agent: ${esc(e.message)}</div>`;
+      }
+    }
+    async function paperPost(path, body) {
+      const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+      const j = await r.json();
+      if (!j.ok) alert(j.error || 'That did not work.');
+      await loadPaper();
+    }
+
+    function paperRender() {
+      const top = $('ppTop');
+      const body = $('ppBody');
+      const keepCash = document.getElementById('ppCash')?.value;
+      const pp = paper?.paper;
+      const saved = (recall(PK).v ?? '');
+      const cashBox = v => `<div><label for="ppCash">Paper money (₹)</label><input id="ppCash" class="mw-in" type="number" min="1000" step="1" inputmode="numeric" value="${esc(keepCash ?? v)}" placeholder="e.g. 10000"></div>`;
+      if (!pp) {
+        top.innerHTML = `<p class="help-text small">Pick an amount of pretend money. The agents will trade it on the <b>real market</b> every week with real prices, real whole-share counts and real charges, using everything they have learned. Only the amount is yours to change.</p>` +
+          `<div class="pp-start">${cashBox(saved || 10000)}<button id="ppStart" class="mw-btn" type="button">Start paper account</button></div>`;
+        body.innerHTML = '';
+        $('ppStart').addEventListener('click', () => { const v = Number($('ppCash').value); store(PK, { v }); paperPost('/api/agent/paper/start', { cash: v }); });
+        return;
+      }
+      const val = pp.valueNow ?? pp.valueAtOpen;
+      const pnl = val - pp.startCash;
+      const k = (label, v, sub, c = '') => `<div class="kpi"><div class="k">${label}</div><div class="v ${c}">${v}</div><div class="s">${sub}</div></div>`;
+      const liveNote = pp.live?.available ? (pp.live.allLive ? 'live prices' : 'live where available') : 'at the last Monday open';
+      top.innerHTML =
+        `<div class="kpis">` +
+        k('Account value', inr(val), liveNote) +
+        k('Profit / loss', `${pnl >= 0 ? '+' : '−'}${inr(Math.abs(pnl))}`, `${pct(100 * pnl / pp.startCash)} since ${fmtDay(pp.createdDay)}`, cls(pnl)) +
+        k('Started with', inr(pp.startCash), `${pp.weeksTraded} week${pp.weeksTraded === 1 ? '' : 's'} traded`) +
+        k('Cash in account', inr(pp.cash), 'not invested right now') +
+        `</div>` +
+        `<div class="pp-start" style="margin-top:14px">${cashBox(pp.startCash)}<button id="ppRestart" class="btn-ui" type="button">Restart with this amount</button><button id="ppStop" class="btn-ui" type="button">Delete account</button><span class="muted small">Restarting wipes this paper account's history; the agents' knowledge is untouched.</span></div>` +
+        (pp.wallet.warnLow || pp.wallet.warnHigh ? `<div class="mw-warn">The agents trained on wallets of ₹5,000 to ₹20,000. Which stocks rank best still applies fully; how much to trade versus hold was learned at that size.</div>` : '');
+      $('ppRestart').addEventListener('click', () => {
+        const v = Number($('ppCash').value);
+        if (confirm(`Restart the paper account with ${inr(v)}? Its current history will be erased.`)) { store(PK, { v }); paperPost('/api/agent/paper/start', { cash: v }); }
+      });
+      $('ppStop').addEventListener('click', () => { if (confirm('Delete the paper account and its history?')) paperPost('/api/agent/paper/stop'); });
+
+      // plan
+      let planHtml = '';
+      if (pp.status === 'waiting') {
+        planHtml = `<div class="banner idle"><div class="big">Waiting for the next decision</div><div class="when">${esc(pp.note || '')}</div></div>`;
+      } else if (pp.plan) {
+        const pl = pp.plan;
+        const cards = pl.picks.map(p => {
+          const px = p.nowPx || p.close;
+          const shares = p.kept ? null : (p.sharesApprox == null ? null : (px > 0 ? Math.floor(pl.slot / (px * 1.0013)) : null));
+          const tag = p.kept ? 'KEEP' : 'BUY';
+          const sz = p.kept ? 'already held' : p.index ? 'index fund units at the open' : shares != null ? `≈ ${shares} share${shares === 1 ? '' : 's'}` : '—';
+          return `<div class="ord ${tag}"><div class="ord-head"><span class="badge ${tag === 'BUY' ? 'BUY' : ''}">${tag}</span><span class="ord-sym">${esc(p.sym)}</span><span class="ord-big">${sz}</span></div>` +
+            `<div class="lv">${p.pred != null ? lv('Brains expect', `${pct(p.pred)} vs market`, `${p.up}% chance to beat it`) : ''}${px > 0 ? lv(p.nowPx ? 'Price now (live)' : 'Last close', px2(px)) : ''}</div></div>`;
+        }).join('');
+        const held = /^Hold/.test(pl.action);
+        planHtml = `<div class="banner"><div class="big">${esc(pl.action)}</div><div class="when">${held ? 'No trades this week.' : `Paper trades at the real open on <b>${pl.entry ? fmtDow(pl.entry) : 'the next session'}</b> (about ${inr(pl.slot)} per stock)`}${pl.exit ? `, valued at the open on <b>${fmtDow(pl.exit)}</b>` : ''}. ` +
+          `The account books the trade automatically once that day's NSE price file arrives in the evening, so share counts above are estimates.</div></div>` + cards;
+      } else {
+        planHtml = `<div class="banner idle"><div class="big">Nothing pending</div><div class="when">This week's picks are already bought. The next decision comes after Friday's close.</div></div>`;
+      }
+
+      // holdings
+      const hrows = pp.holdings.map(h => `<tr><td class="l sym" style="font-weight:700">${esc(h.sym)}</td><td>${h.shares ?? '—'}</td><td>${px2(h.buyPx)}</td><td>${h.nowPx ? px2(h.nowPx) : '—'}</td><td class="${cls(h.pnlPct)}">${h.pnlPct == null ? '—' : pct(h.pnlPct)}</td><td>${inr(h.valueNow ?? h.valueAtOpen)}</td><td class="l">${fmtDay(h.since)}</td></tr>`).join('');
+      const holdHtml = `<section class="card-section"><div class="card-head"><h2>What the account holds</h2><span class="muted small">cash ${inr(pp.cash)}</span></div>` +
+        (hrows ? `<div class="tw"><table class="t"><tr><th class="l">Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Change</th><th>Value</th><th class="l">Since</th></tr>${hrows}</table></div>` : '<p class="muted small">Nothing held right now: all in cash.</p>') + '</section>';
+
+      // weekly history
+      const wrows = (pp.weeks || []).map(w => `<tr><td class="l">${fmtDay(w.entry)} → ${fmtDay(w.exit)}</td><td class="l">${esc(w.action)}</td><td class="l">${w.results.map(r => `${esc(r.sym)} <span class="${cls(r.ret)}">${pct(r.ret)}</span>`).join(' · ') || '—'}</td><td class="${cls(w.ret)}">${pct(w.ret)}</td><td class="${cls(w.mkt)}">${w.mkt == null ? '—' : pct(w.mkt)}</td></tr>`).join('');
+      const st = pp.stats;
+      const histHtml = `<section class="card-section"><div class="card-head"><h2>Week by week</h2><span class="muted small">real opening prices, real charges</span></div>` +
+        (wrows ? `<div class="tw"><table class="t"><tr><th class="l">Week</th><th class="l">What it did</th><th class="l">Stock results</th><th>Your account</th><th>Market</th></tr>${wrows}</table></div>` +
+          (st ? `<p class="small muted" style="margin-top:8px">${st.weeks} week${st.weeks === 1 ? '' : 's'}: average ${pct(st.avgWeekPct)} a week vs market ${pct(st.market?.avgWeekPct)}; ${st.upWeeksPct}% of weeks up.${st.weeks < 26 ? ' Fewer than 26 weeks is too short to judge; luck dominates.' : ''}</p>` : '') : '<p class="muted small">No finished week yet. The first result appears one week after the first trade.</p>') + '</section>';
+
+      body.innerHTML =
+        `<section class="card-section"><div class="card-head"><h2>This week's plan for this account</h2><span class="muted small">decided by the agents' combined opinion</span></div>${planHtml}` +
+        `<div class="row" style="margin-top:8px"><button id="ppToReal" class="btn-ui" type="button">Use this account's cash &amp; holdings in the Real tab</button></div></section>` +
+        holdHtml +
+        (pp.weeksTraded ? `<section class="card-section"><div class="card-head"><h2>Account value over time</h2></div><div class="chart" id="ppChart"></div></section>` : '') +
+        histHtml;
+      if (pp.weeksTraded) lineChart($('ppChart'), pp.curve.map(c => ({ d: c.d, v: c.v })), [{ key: 'v', label: 'You', color: 'var(--c1)' }], { h: 220, fmt: v => inr(v), refLine: pp.startCash });
+      $('ppToReal').addEventListener('click', () => {
+        real.cash = String(Math.floor(pp.cash));
+        real.holdings = pp.holdings.filter(h => h.shares > 0).map(h => ({ sym: h.sym, qty: String(h.shares), avg: h.buyPx ? String(h.buyPx) : '' }));
+        saveReal();
+        $('rlCash').value = real.cash;
+        holdEditor();
+        showTab('real');
+      });
+    }
+    setInterval(() => { if (activeTab === 'paper' && !document.hidden && !document.activeElement?.matches?.('input')) loadPaper(); }, 30000);
+
+    async function load() {
+      try {
+        const r = await fetch('/api/agent', { cache: 'no-store' });
+        const s = await r.json();
+        if (s.ok === false) { $('status').textContent = s.error || 'unavailable'; $('verdict').textContent = s.error || 'The agent is not running.'; return; }
+        render(s);
+        setTimeout(load, s.phase === 'live' ? 30000 : 4000);
+      } catch (e) {
+        $('status').textContent = 'offline';
+        setTimeout(load, 10000);
+      }
+    }
+    let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => data && charts(data), 200); });
+    load();
+    showTab((location.hash || '#real').slice(1));
+  })();
+  </script>
+</body>
+</html>

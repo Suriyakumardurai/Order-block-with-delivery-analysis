@@ -483,6 +483,60 @@ function createDashboardServer(appController) {
     res.sendFile(path.join(PUBLIC_DIR, 'scorecard.html'));
   });
 
+  // Learning agent: walk-forward reinforcement learning on weekly delivery trades (paper only)
+  app.get('/api/agent', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getAgent) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(appController.getAgent());
+  });
+  // "What would the Council do with MY wallet?" Read-only advice; it never places an order.
+  app.post('/api/agent/advise', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.adviseAgent) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    const b = req.body || {};
+    const num = (v, max) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+    };
+    const cash = num(b.cash ?? 0, 1e9);
+    if (cash == null) return res.status(400).json({ ok: false, error: 'cash must be a number between 0 and 1,00,00,00,000' });
+    const SYM = /^[A-Z0-9&\-]{1,20}$/;
+    const holdings = [];
+    for (const h of Array.isArray(b.holdings) ? b.holdings.slice(0, 50) : []) {
+      const sym = String(h?.sym || '').trim().toUpperCase();
+      const qty = num(h?.qty, 1e7);
+      if (!SYM.test(sym) || qty == null || qty === 0) return res.status(400).json({ ok: false, error: `bad holding: ${String(h?.sym || '').slice(0, 20)}` });
+      const avg = num(h?.avg ?? 0, 1e7);
+      holdings.push({ sym, qty: Math.floor(qty), avg: avg || null });
+    }
+    const prices = {};
+    for (const [k, v] of Object.entries(b.prices && typeof b.prices === 'object' ? b.prices : {}).slice(0, 60)) {
+      const sym = String(k).trim().toUpperCase();
+      const px = num(v, 1e7);
+      if (SYM.test(sym) && px) prices[sym] = px;
+    }
+    res.json(await appController.adviseAgent({ cash, holdings, prices }));
+  });
+  // Paper account: the agents' knowledge with the user's paper money (own file, never trained on)
+  app.get('/api/agent/paper', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getPaper) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(await appController.getPaper());
+  });
+  app.post('/api/agent/paper/start', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const cash = Number(req.body?.cash);
+    if (!Number.isFinite(cash) || cash < 1000 || cash > 1e8) return res.status(400).json({ ok: false, error: 'paper money must be between ₹1,000 and ₹10,00,00,000' });
+    res.json(await appController.paperStart(cash));
+  });
+  app.post('/api/agent/paper/stop', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(await appController.paperStop());
+  });
+  app.get(['/agent', '/app/agent'], (_req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, 'agent.html'));
+  });
+
   app.get(['/edge', '/app/edge'], (_req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'edge.html'));
   });

@@ -24,3 +24,6 @@ data/*.json
 !data/ob-rule-trend.json
 # regenerated each evening / session from the NSE files; day-specific
 data/delivery/
+
+# learning agent checkpoints (rebuilt from data/nse on a new machine)
+data/agent/

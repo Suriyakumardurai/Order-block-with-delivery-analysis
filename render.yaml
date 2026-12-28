@@ -16,6 +16,11 @@ services:
         sync: false
       - key: UPSTOX_ACCESS_TOKEN  # the Upstox analytics token; never commit it
         sync: false
+      # Learning agent (Agent tab). It starts from the shipped seed brain in data/agent-seed/ and only
+      # steps the weeks after it. On <= 2 cores it uses about half of one core while catching up;
+      # set 0.1-1 to change that, or AGENT_DISABLED=1 to switch the agent off.
+      - key: AGENT_CPU_SHARE
+        value: "0.5"
     # To keep the SQLite history (shadow test) across restarts, add a Render Disk in the dashboard.
     # A disk mounted over data/ hides the committed NSE files: the first boot re-downloads ~70 sessions
     # and the weekly backtest re-runs once (about 25 minutes of CPU).

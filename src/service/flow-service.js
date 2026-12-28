@@ -33,6 +33,7 @@ const { createSampleDataset } = require('../../data/sample-fixture');
 const FNO_STOCKS = require('../market/fno-sectors.json');
 const { printDryRunSummary } = require('./dry-run-printer');
 const { DeliveryService } = require('./delivery-service');
+const { AgentService } = require('./agent-service');
 
 class TredyeFlowService {
   constructor(options = {}) {
@@ -170,6 +171,15 @@ class TredyeFlowService {
       enabled: this.delivery.enabled,
       now: () => this.now(),
       getConfig: () => this.config,
+      getDelivery: () => this.delivery,
+    });
+
+    // learning agent: lives through every week of NSE history, then keeps learning on live weeks
+    // (paper trading in a worker thread; never places an order)
+    this.agent = new AgentService({
+      dataDir: path.dirname(this.livePathsDir),
+      enabled: this.delivery.enabled,
+      now: () => this.now(),
       getDelivery: () => this.delivery,
     });
   }
@@ -1139,6 +1149,7 @@ class TredyeFlowService {
       this.maybeRefreshRuleTrend();
       this.delivery?.tick(this.now());
       this.scorecard?.tick(this.now());
+      this.agent?.tick(this.now());
       const mkt = getMarketStatus();
       if (mkt.open || this.shouldPollAlways()) {
         await this.runPollCycle();
@@ -1708,6 +1719,104 @@ class TredyeFlowService {
     this.startPollLoop();
     this.delivery?.tick(this.now());
     this.scorecard?.tick(this.now());
+    this.agent?.tick(this.now());
+  }
+
+  /**
+   * Live prices for the Agent tab: the broker's quote API (Upstox / Zerodha) when it is connected and
+   * the terminal is on live data, otherwise nothing (the page then falls back to the last NSE close
+   * and the prices the user types). Anything outside the polled F&O list (e.g. NIFTYBEES) is asked
+   * for directly and cached for 20 s.
+   */
+  async getQuotes(symbols) {
+    const out = {};
+    if (!this.isLiveSourceMode()) return out;
+    const need = [];
+    const nowMs = Date.now();
+    this.quoteCache = this.quoteCache || new Map();
+    for (const raw of symbols) {
+      const sym = String(raw || '').toUpperCase();
+      const s = this.state.stocksBySymbol.get(sym);
+      if (s?.ltp > 0) out[sym] = { ltp: s.ltp, prev: s.prev || null, chgPct: s.chg_pct ?? null, at: nowMs };
+      else {
+        const c = this.quoteCache.get(sym);
+        if (c && nowMs - c.at < 20000) out[sym] = c;
+        else need.push(sym);
+      }
+    }
+    const broker = this.getBrokerClient();
+    if (need.length && broker?.isConnected?.()) {
+      try {
+        const q = await broker.fetchQuotes(need);
+        for (const [sym, v] of Object.entries(q || {})) {
+          if (!(v?.ltp > 0)) continue;
+          out[sym] = { ltp: v.ltp, prev: v.prev || null, chgPct: v.chg_pct ?? null, at: nowMs };
+          this.quoteCache.set(sym, out[sym]);
+        }
+      } catch {
+        // no live price for these: the page falls back to the last close
+      }
+    }
+    return out;
+  }
+
+  /** Advice for the user's own wallet, priced with live quotes where available (typed prices win). */
+  async adviseAgent(input) {
+    const typed = input.prices || {};
+    const base = await this.agent.advise({ ...input, sources: {} });
+    if (!base.ok) return base;
+    const syms = [...new Set([...base.orders.map(o => o.sym), ...(input.holdings || []).map(h => h.sym), 'NIFTYBEES'])];
+    const live = await this.getQuotes(syms);
+    if (!Object.keys(live).length) return { ...base, live: { available: false } };
+    const prices = {};
+    const sources = {};
+    for (const [sym, q] of Object.entries(live)) {
+      prices[sym] = q.ltp;
+      sources[sym] = 'live';
+    }
+    for (const [sym, px] of Object.entries(typed)) {
+      prices[sym] = px;
+      sources[sym] = 'typed';
+    }
+    const plan = await this.agent.advise({ ...input, prices, sources });
+    return plan.ok ? { ...plan, live: { available: true, at: Date.now(), count: Object.keys(live).length } } : plan;
+  }
+
+  /** The paper account, with its holdings priced live when quotes are available. */
+  async getPaper() {
+    const snap = this.agent.getSnapshot();
+    const paper = snap.paper;
+    if (!paper) return { ok: true, paper: null, phase: snap.phase };
+    const syms = paper.holdings.filter(h => !h.index).map(h => h.sym).concat(paper.plan?.picks?.map(p => p.sym) || []);
+    const live = await this.getQuotes([...new Set(syms)]);
+    let holdingsNow = 0;
+    let allLive = true;
+    const holdings = paper.holdings.map(h => {
+      const q = live[h.sym];
+      const nowPx = q?.ltp || null;
+      if (!nowPx) allLive = false;
+      const val = nowPx && h.shares ? h.shares * nowPx : h.valueAtOpen;
+      holdingsNow += val;
+      return { ...h, nowPx, valueNow: Math.round(val), pnlPct: nowPx && h.buyPx ? +(((nowPx / h.buyPx) - 1) * 100).toFixed(2) : null, dayChgPct: q?.chgPct ?? null };
+    });
+    const valueNow = Math.round(paper.cash + holdingsNow);
+    return {
+      ok: true,
+      phase: snap.phase,
+      paper: { ...paper, holdings, valueNow, live: { available: Object.keys(live).length > 0, allLive }, plan: paper.plan ? { ...paper.plan, picks: paper.plan.picks.map(p => ({ ...p, nowPx: live[p.sym]?.ltp || null })) } : null },
+    };
+  }
+
+  paperStart(cash) {
+    return this.agent.paperStart(cash);
+  }
+
+  paperStop() {
+    return this.agent.paperStop();
+  }
+
+  getAgent() {
+    return this.agent.getSnapshot();
   }
 
   getDeliverySnapshot() {
@@ -1734,6 +1843,9 @@ class TredyeFlowService {
   stop() {
     clearInterval(this.pollTimer);
     this.pollTimer = null;
+    try {
+      this.agent?.stop();
+    } catch {}
     try {
       this.upstox.stopWebSocket();
     } catch {}

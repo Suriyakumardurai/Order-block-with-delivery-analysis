@@ -115,6 +115,82 @@
     .pp-start { display: grid; grid-template-columns: 220px auto auto 1fr; gap: 10px; align-items: end; }
     @media (max-width: 800px) { .pp-start { grid-template-columns: 1fr; } }
     .grid2 .card-section { margin: 0; }
+    /* paper tab: two accounts side by side */
+    .pcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+    @media (max-width: 1050px) { .pcols { grid-template-columns: 1fr; } }
+    .pcol { --acc: var(--c1); border: 1px solid var(--s-border); border-radius: 14px; background: var(--s-raised); overflow: hidden; min-width: 0; }
+    .pcol.idy { --acc: var(--c2); }
+    .pcol-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-top: 4px solid var(--acc); border-bottom: 1px solid var(--s-border); }
+    .pcol-head h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+    .pcol-head .sub { font-size: 12px; color: var(--s-muted); margin-top: 2px; }
+    .pcol-head .chip { margin-left: auto; }
+    .pcol-body { padding: 16px 18px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .pcol-body > * { min-width: 0; }
+    .pcol .hero .k, .pcol .mstat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); }
+    .pcol .hero .big { font: 700 34px/1.1 var(--f-num, monospace); letter-spacing: -.02em; margin-top: 4px; }
+    .pcol .hero .d { font: 600 14px var(--f-num, monospace); margin-top: 4px; }
+    .pcol .hero .d span { font-weight: 400; }
+    .mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 560px) { .mini { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .mstat { background: color-mix(in srgb, var(--s-ink) 5%, transparent); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+    .mstat .v { font: 600 15px var(--f-num, monospace); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sect-h { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--s-border); }
+    .sect-h span:last-child { text-transform: none; letter-spacing: 0; }
+    .nowcard { border: 1px solid var(--s-border); border-left: 4px solid var(--acc); border-radius: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--acc) 6%, transparent); }
+    .nowcard.idle { border-left-color: var(--s-muted); background: transparent; }
+    .nowcard .nc-t { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .pickrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 5px 0; border-top: 1px solid var(--s-border); }
+    .pickrow .push { margin-left: auto; font-family: var(--f-num, monospace); }
+    .pcol .tall { max-height: 340px; overflow: auto; }
+    .pcol table.t td.sym { font-family: inherit; font-weight: 700; }
+    .pcol table.t tr.dim td { font-size: 12px; }
+    .pcol table.t th { position: sticky; top: 0; background: var(--s-raised); }
+    .pcol .badge { font-size: 11px; padding: 2px 7px; }
+    .pcol table.t { font-size: 12px; }
+    .pcol table.t th, .pcol table.t td { padding: 6px 7px; }
+    .pcol table.t td .small { margin-left: 2px; opacity: .85; }
+    .pcol .pp-start { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .pcol .lv { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+    .chip.warn { color: #e0a100; }
+    .nowcard .nc-big { font-size: 20px; font-weight: 800; line-height: 1.3; }
+    .moneycard { margin-bottom: 16px; }
+    .pcol .banner { margin-bottom: 0; }
+    .pcol .ord { margin-bottom: 0; }
+    .pcol-body #rlOut > * + * { margin-top: 12px; }
+    /* journal: I bought this / open positions / what it learned */
+    .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .stack > * { min-width: 0; }
+    #rlPosDel:empty, #rlPosIdy:empty, #rlManualDel:empty, #rlManualIdy:empty { display: none; }
+    .manual { display: grid; gap: 10px; justify-items: start; }
+    .manual > div { width: 100%; }
+    .actrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--s-border); }
+    .actrow.done { font-size: 13px; line-height: 1.5; }
+    .actrow .btn-ui, .actrow .mw-btn, .hold-card .btn-ui, .logform .btn-ui, .logform .mw-btn, .manual .btn-ui { width: auto; flex: none; min-width: 0; }
+    .learncard .mstat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); }
+    .actrow .btn-ui, .actrow .mw-btn, .hold-card .btn-ui { padding: 7px 12px; font-size: 13px; }
+    .logform { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; align-items: end; width: 100%; padding: 12px; border: 1px solid var(--s-border); border-radius: 10px; background: color-mix(in srgb, var(--acc) 5%, transparent); }
+    .logform label { display: grid; gap: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--s-muted); min-width: 0; }
+    .logform .mw-in { padding: 7px 9px; font-size: 14px; }
+    .logform .lf-sym { grid-column: 1 / -1; font-size: 14px; }
+    .logform .lf-btns { display: flex; gap: 8px; grid-column: 1 / -1; }
+    .logform .lf-err { grid-column: 1 / -1; min-height: 0; }
+    .logform .lf-err:empty { display: none; }
+    .hold-card { border: 1px solid var(--s-border); border-left: 5px solid var(--s-muted); border-radius: 10px; padding: 12px 14px; background: var(--s-raised); margin-top: 10px; }
+    .hold-card.act { border-left-color: var(--acc); }
+    .hold-card.alert { border-left-color: var(--s-err); background: color-mix(in srgb, var(--s-err) 6%, transparent); }
+    .hold-card .pos-h { font-weight: 700; font-size: 15px; margin: 8px 0 3px; line-height: 1.4; }
+    .hold-card .sellhost:empty { display: none; }
+    .hold-card .sellhost { margin-top: 10px; }
+    .learn { display: grid; gap: 0; border: 1px solid var(--s-border); border-radius: 10px; }
+    .learn .lrow { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 14px; padding: 12px 14px; font-size: 13px; line-height: 1.55; }
+    .learn .lrow + .lrow { border-top: 1px solid var(--s-border); }
+    .learn .lt { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--s-muted); padding-top: 2px; }
+    @media (max-width: 560px) { .learn .lrow { grid-template-columns: 1fr; gap: 4px; } }
+    .learncard .tall { max-height: 360px; overflow: auto; }
+    .learncard table.t { font-size: 12px; }
+    .learncard table.t td.sym { font-family: inherit; font-weight: 700; }
+    .learncard table.t th { position: sticky; top: 0; background: var(--s-raised); }
+    .learncard .mini + .learn, .learncard .stack > * { min-width: 0; }
   </style>
 </head>
 <body class="has-ob-rail settings-page agent-page">
@@ -139,35 +215,52 @@
 
     <!-- ============================================================ REAL -->
     <div id="tab-real" class="tabpane" hidden>
-      <section class="card-section">
-        <div class="card-head"><h2>1 · Your money</h2><span class="muted small">remembered on the server and in this browser · nothing is ever bought or sold for you</span></div>
+      <section class="card-section moneycard">
+        <div class="card-head"><h2>Your money</h2><span class="muted small">remembered on the server and in this browser · nothing is ever bought or sold for you</span></div>
         <div class="mw-top">
           <div><label for="rlCash">Cash I can invest (₹)</label><input id="rlCash" class="mw-in" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 10000"></div>
-          <div class="muted small mw-hint">The brains learned on wallets of ₹5,000 to ₹20,000. Other sizes work too: the stock ranking is the same, only how much to trade versus hold was learned at that size.</div>
+          <div class="muted small mw-hint">Both columns below use this amount. The brains learned on wallets of ₹5,000 to ₹20,000; other sizes work, only how much to trade versus hold was learned at that size.</div>
         </div>
-        <div class="hold-head"><b>Stocks I already own</b> <span class="muted small">(leave empty if none) · only F&amp;O-list stocks and NIFTYBEES are understood</span></div>
-        <div id="rlHold"></div>
-        <div class="row" style="margin-top:8px"><button id="rlAdd" class="btn-ui" type="button">+ Add a stock I own</button></div>
+        <details class="how" id="rlHoldBox" style="margin-top:10px"><summary>Stocks I already own <span class="muted small" style="font-weight:400">· leave empty if none · only F&amp;O-list stocks and NIFTYBEES are understood</span></summary>
+          <div id="rlHold" style="margin-top:8px"></div>
+          <div class="row" style="margin-top:8px"><button id="rlAdd" class="btn-ui" type="button">+ Add a stock I own</button></div>
+        </details>
       </section>
 
-      <section class="card-section">
-        <div class="card-head"><h2>2 · This week's plan</h2><span class="muted small" id="rlStamp"></span></div>
-        <div id="rlOut"><p class="muted">Enter your cash above to get the plan.</p></div>
-      </section>
+      <div class="pcols">
+        <section class="pcol" id="rlDel" aria-label="Delivery suggestion">
+          <div class="pcol-head"><div><h2>Delivery</h2><div class="sub">weekly · buy at Monday's open, hold about a week</div></div><span class="chip mute" id="rlChip">Loading</span></div>
+          <div class="pcol-body">
+            <div id="rlPosDel"></div>
+            <div id="rlOut"><p class="muted">Enter your cash above to get the plan.</p></div>
+            <div class="small muted" id="rlStamp"></div>
+            <div id="rlLiveDel"></div>
+            <div class="manual"><button class="btn-ui" type="button" data-act="manual" data-kind="delivery">+ Log a delivery trade I made</button><div id="rlManualDel"></div></div>
+          </div>
+        </section>
+        <section class="pcol idy" id="rlIdy" aria-label="Intraday suggestion">
+          <div class="pcol-head"><div><h2>Intraday</h2><div class="sub">same day · buy near the open, sell by the close</div></div><span class="chip mute" id="rlIdyChip">Loading</span></div>
+          <div class="pcol-body">
+            <div id="rlPosIdy"></div>
+            <div id="rlTac" class="stack"><p class="muted">Checking…</p></div>
+            <div class="manual"><button class="btn-ui" type="button" data-act="manual" data-kind="intraday">+ Log an intraday trade I made</button><div id="rlManualIdy"></div></div>
+          </div>
+        </section>
+      </div>
 
-      <section class="card-section">
-        <div class="card-head"><h2>3 · Same-day trades (the intraday brain)</h2><span class="muted small">predictions from live prices · nothing is ever ordered for you</span></div>
-        <div id="rlTac"><p class="muted">Checking…</p></div>
+      <section class="card-section learncard" id="rlLearnCard">
+        <div class="card-head"><h2>What the assistant has learned</h2><span class="muted small">from your trades, your skips and its paper trading</span></div>
+        <div id="rlLearn" class="stack"><p class="muted small">Loading…</p></div>
       </section>
     </div>
 
     <!-- ============================================================ PAPER -->
     <div id="tab-paper" class="tabpane" hidden>
-      <section class="card-section">
-        <div class="card-head"><h2>Paper account</h2><span class="muted small">same brains, same real market, fake money · you set the amount</span></div>
-        <div id="ppTop"></div>
-      </section>
-      <div id="ppBody"></div>
+      <p class="help-text small" style="margin:0 0 12px">Two practice accounts trade <b>by themselves</b> on the real market with fake money, so you can watch how each style really performs before you risk anything. Real orders are still yours to place, in the Real tab.</p>
+      <div class="pcols">
+        <section class="pcol" id="colDel" aria-label="Delivery paper account"><p class="muted small" style="padding:16px">Loading…</p></section>
+        <section class="pcol idy" id="colIdy" aria-label="Intraday paper account"><p class="muted small" style="padding:16px">Loading…</p></section>
+      </div>
     </div>
 
     <!-- ============================================================ LEARNING RECORD -->
@@ -494,6 +587,7 @@
     function showTab(t) {
       if (!TABS.includes(t)) t = 'real';
       activeTab = t;
+      $('srcLine').hidden = t !== 'real';
       for (const x of TABS) {
         $('tab-' + x).hidden = x !== t;
         $('tab' + x[0].toUpperCase() + x.slice(1)).setAttribute('aria-selected', x === t ? 'true' : 'false');
@@ -607,7 +701,7 @@
         if (!SYMRE.test(sym) || !(qty > 0)) { unfinished++; continue; }
         holdings.push({ sym, qty, avg: Number(h.avg) > 0 ? Number(h.avg) : undefined });
       }
-      if (!(cash > 0) && !holdings.length) { out.innerHTML = '<p class="muted">Enter your cash above (and any stocks you already own) to get the plan.</p>'; $('rlStamp').textContent = ''; return; }
+      if (!(cash > 0) && !holdings.length) { out.innerHTML = '<p class="muted">Enter your cash above (and any stocks you already own) to get the plan.</p>'; $('rlStamp').textContent = ''; $('rlChip').textContent = 'Enter your cash'; $('rlChip').className = 'chip mute'; return; }
       const mine = ++askSeq;
       try {
         const r = await fetch('/api/agent/advise', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cash, holdings, prices: typedPrices() }) });
@@ -641,7 +735,7 @@
       if (o.side === 'BUY') {
         const big = o.shares != null ? `${o.shares} share${o.shares === 1 ? '' : 's'} ≈ ${inr(o.value)}` : 'type the price →';
         return `<div class="ord BUY"><div class="ord-head"><span class="badge BUY">BUY</span><span class="ord-sym">${esc(o.sym)}</span>${sector}<span class="ord-big">${big}</span></div>` +
-          `<div class="lv">${lv('Price now', priceBox(o))}${o.maxPx ? lv('Do not pay more than', px2(o.maxPx), 'use this as your limit price') : ''}${stop}${tgt}${holdLine}${o.charges != null ? lv('Charges to buy', '₹' + o.charges.toFixed(2)) : ''}</div>${why}</div>`;
+          `<div class="lv">${lv('Price now', priceBox(o))}${o.maxPx ? lv('Do not pay more than', px2(o.maxPx), 'use this as your limit price') : ''}${stop}${tgt}${holdLine}${o.charges != null ? lv('Charges to buy', '₹' + o.charges.toFixed(2)) : ''}</div>${why}${actRow('delivery', o.sym, 'BUY', { px: o.px, qty: o.shares, maxPx: o.maxPx, stop: o.stop, holdUntil: o.holdUntil || a.holdUntil, day: a.entryDay })}</div>`;
       }
       if (o.side === 'SELL') {
         return `<div class="ord SELL"><div class="ord-head"><span class="badge SELL">SELL</span><span class="ord-sym">${esc(o.sym)}</span>${sector}<span class="ord-big">${o.shares} share${o.shares === 1 ? '' : 's'} ≈ ${inr(o.value)}</span></div>` +
@@ -673,15 +767,20 @@
       const acts = a.orders.filter(o => o.side !== 'SKIP');
       const nothing = !a.orders.some(o => o.side === 'BUY' || o.side === 'SELL');
       const passed = buyDayOver(a.entryDay);
+      const chipEl = $('rlChip');
+      const setChip = (t, c) => { chipEl.textContent = t; chipEl.className = 'chip ' + c; };
+      if (nothing) setChip(acts.length ? 'Do nothing' : 'Stay in cash', 'mute');
+      else if (passed) setChip('Wait for next plan', 'mute');
+      else setChip('Act ' + fmtDow(a.entryDay), 'ok');
       const banner =
-        `<div class="banner ${nothing ? 'idle' : ''}"><div class="big">${nothing ? (acts.length ? 'Do nothing this week: keep what you hold.' : 'Stay in cash this week.') : esc(a.headline)}</div>` +
-        `<div class="when">${nothing ? '' : passed ? `The planned buying morning (<b>${fmtDow(a.entryDay)}</b>) is over. If you still want this, place it as a <b>Delivery / CNC</b> order at the <b>next market open</b>, only if the price is still close to the one below. ` : `Place these orders on <b>${fmtDow(a.entryDay)}</b> when the market opens (9:15 am), as <b>Delivery / CNC</b> orders. `}` +
-        `${acts.length ? `Hold until <b>${fmtDow(a.holdUntil)}</b>, then sell at the open. ` : ''}The next plan appears after Friday's market close.` +
+        `<div class="nowcard ${nothing || passed ? 'idle' : ''}"><div class="nc-big">${nothing ? (acts.length ? 'Do nothing this week: keep what you hold.' : 'Stay in cash this week.') : esc(a.headline)}</div>` +
+        `<div class="small" style="margin-top:6px;line-height:1.55">${nothing ? '' : passed ? `The planned buying morning (<b>${fmtDow(a.entryDay)}</b>) is over. If you still want this, place it as a <b>Delivery / CNC</b> order at the <b>next market open</b>, only if the price is still close to the one below. ` : `Place these orders on <b>${fmtDow(a.entryDay)}</b> when the market opens (9:15 am), as <b>Delivery / CNC</b> orders. `}` +
+        `${acts.length ? `Hold until <b>${fmtDow(a.holdUntil)}</b>, then sell at the open. ` : ''}The next plan appears after Friday's close.` +
         `${a.entryKnown ? '' : ' <span class="muted">(dates assume no market holiday)</span>'}</div>` +
         (passed ? `<div class="mw-warn">Safest option: wait. A fresh plan appears after this Friday's close. If a stock has run up since the signal price, skip it rather than chase it.</div>` : '') + '</div>';
       const cards = a.orders.map(o => orderCard(o, a)).join('') || '<p>No orders: your money stays in cash this week.</p>';
       const totals = `<div class="totals"><span>Charges about <b>₹${(a.charges || 0).toFixed(2)}</b></span><span>Cash left over about <b>${inr(a.cashAfter)}</b></span>` +
-        (a.roundTripCharges ? `<span class="muted">Buying and selling these costs about ₹${a.roundTripCharges}; the brains' expected one-week edge over the market is about ₹${a.expectedWeekVsMarket}.</span>` : '') + '</div>';
+        (a.roundTripCharges ? `<span class="muted">Buying and selling these costs about ₹${a.roundTripCharges}; a backtest estimate (not live) of the one-week edge over the market is about ₹${a.expectedWeekVsMarket}.</span>` : '') + '</div>';
       const warn = (a.warnings || []).map(w => `<div class="mw-warn">${esc(w)}</div>`).join('') + (unfinished ? '<div class="mw-warn">A stock row is not finished (needs a symbol and a number of shares), so it was left out.</div>' : '');
       el.innerHTML = banner + cards + totals + warn +
         `<div class="row" style="margin:12px 0"><button id="rlCopy" class="btn-ui" type="button">Copy plan as text</button><span id="rlCopied" class="muted small"></span></div>` +
@@ -710,53 +809,342 @@
     }
     holdEditor();
     syncAccount();
-    function intradayHtml(d) {
-      const ev = d?.evidence;
-      if (!ev) return `<div class="mw-warn">${esc(d?.note || 'Same-day brain not available.')}</div>`;
-      const sm = x => (ev.summary || []).find(y => y.slip === x);
-      const row = (label, y) => y ? `<tr><td class="l">${label}</td><td>${y.trades}</td><td>${y.winPct}%</td><td class="${y.avgNetPct >= 0 ? 'pos' : 'neg'}">${y.avgNetPct >= 0 ? '+' : '−'}${Math.abs(y.avgNetPct).toFixed(2)}%</td><td>₹${ev.wallet} → ₹${y.end.toLocaleString('en-IN')}</td><td>${y.maxDDPct}%</td></tr>` : '';
-      const yr = (ev.years || []).map(y => `<tr><td class="l">${y.year}</td><td>${y.dirAcc}%</td><td>${y.ic}</td><td>${y.trades}</td><td class="${y.net['0.0025'] >= 0 ? 'pos' : 'neg'}">${y.trades ? (y.net['0.0025'] >= 0 ? '+' : '−') + Math.abs(y.net['0.0025']).toFixed(2) + '%' : '—'}</td></tr>`).join('');
-      const label = d.status === 'ok' ? 'The same-day brain passed its test.' : d.status === 'marginal' ? 'The same-day brain has a small edge, but it is thin and risky. Treat it as practice, not a sure thing.' : 'The same-day brain found no edge.';
-      const calls = (d.calls || []).length
-        ? `<div class="tw"><table class="t"><tr><th class="l">Stock</th><th>Call</th><th>Price now</th><th>Gap at open</th><th>Brain expects (to the close)</th><th>Clears its bar?</th></tr>` +
-          d.calls.map(c => `<tr><td class="l sym" style="font-weight:700">${esc(c.sym)}</td><td><span class="badge ${c.side === 'BUY' ? 'BUY' : 'SELL'}">${c.side === 'BUY' ? 'BUY' : 'SELL (short)'}</span></td><td>${px2(c.px)}</td><td>${c.gapPct > 0 ? '+' : ''}${c.gapPct}%</td><td class="${c.predPct >= 0 ? 'pos' : 'neg'}">${c.predPct >= 0 ? '+' : '−'}${Math.abs(c.predPct).toFixed(2)}%</td><td>${c.aboveThreshold ? 'yes' : 'no'}</td></tr>`).join('') + '</table></div>'
-        : `<p class="muted small">${esc(d.note || 'No calls right now.')}</p>`;
-      return `<div class="banner ${d.status === 'ok' ? '' : 'idle'}"><div class="big">${label}</div><div class="when">Trained on 13 test years (2014 onward), one trade a day, whole wallet, charges included. ` +
-        `It guesses the right direction on <b>${ev.accuracy.directionPct}%</b> of all stock-days (50% would be a coin flip) with a rank correlation of <b>${ev.accuracy.rankIC}</b>. ` +
-        `Fill quality decides everything: with a fill 0.25% worse than the open price it earns about ${sm(0.0025)?.avgNetPct}% a trade; with 0.5% worse it is near break-even. Only take a call if the "Clears its bar" column says yes, and use a limit order near the price shown.</div></div>` +
-        calls +
-        `<details class="how"><summary>Accuracy and money result, year by year</summary><div class="tw"><table class="t"><tr><th class="l">Fill</th><th>Trades</th><th>Won</th><th>Average per trade</th><th>Wallet</th><th>Worst drawdown</th></tr>${row('Perfect (at the open price)', sm(0))}${row('0.25% worse', sm(0.0025))}${row('0.5% worse', sm(0.005))}</table></div>` +
-        `<div class="tw" style="margin-top:8px"><table class="t"><tr><th class="l">Year</th><th>Right direction</th><th>Rank correlation</th><th>Trades</th><th>Net per trade (0.25% worse fill)</th></tr>${yr}</table></div>` +
-        `<p class="small muted" style="margin-top:8px">Honest limits: it only sees daily files (no minute data), so it assumes you buy near the opening price; the stock list is today's F&amp;O list (companies that failed are missing); most gain comes from stocks that overshoot at the open and drift back, and the first minutes are the hardest to trade. A losing streak of 50-60% of the wallet happened in the test. Short selling (SELL calls) needs an intraday (MIS) order and must be closed the same day.</p></details>`;
-    }
-    async function tacticalLoad() {
-      const el = $('rlTac');
-      try {
-        const idr = await (await fetch('/api/agent/intraday?wallet=' + encodeURIComponent(Number(real.cash) || 3600), { cache: 'no-store' })).json().catch(() => null);
-        const t = await (await fetch('/api/agent/tactical', { cache: 'no-store' })).json();
-        const ev = t.evidence;
-        const rows = (ev?.sim || []).map(x => `<tr><td class="l">${x.stopPct ? 'stop −' + x.stopPct * 100 + '%' : 'no stop'}</td><td>${x.slip ? x.slip * 100 + '% worse fill' : 'perfect fill'}</td><td>${x.n}</td><td>${x.wins}%</td><td class="${x.avgNet >= 0 ? 'pos' : 'neg'}">${x.avgNet >= 0 ? '+' : '−'}₹${Math.abs(x.avgNet).toFixed(1)}</td><td>₹${x.wallet} → ₹${Math.round(x.end)}</td><td>${x.maxDD}%</td></tr>`).join('');
-        el.innerHTML = intradayHtml(idr) + `<h3 style="margin:14px 0 6px">Simple rules (for comparison)</h3><div class="banner idle"><div class="big">Plain gap rules and 1-3 day delivery trades: not worth it.</div><div class="when">${esc(t.reason || '')}</div></div>` +
-          (rows ? `<details class="how"><summary>The test behind this (17 years of NSE files, real charges)</summary><div class="tw"><table class="t"><tr><th class="l">Exit</th><th>Entry</th><th>Trades</th><th>Won</th><th>Average per trade</th><th>Wallet</th><th>Worst drawdown</th></tr>${rows}</table></div>` +
-            `<p class="small muted" style="margin-top:8px">Rule tested: buy the deepest gap-down (−2% to −7%) stock that is above its 50-day average at the open, sell at the close, one trade a day, whole wallet. Same-day charges are about 0.27% of the trade; a 1-3 day delivery trade pays about 0.8% at this wallet size. Test period ${esc(ev.testFrom || '')} onward. Ranges of 2010-2021 looked much better and faded: that is why the test period is kept separate.</p></details>` : '');
-      } catch (e) {
-        el.innerHTML = `<div class="mw-warn">Could not check: ${esc(e.message)}</div>`;
+    const istMin = () => { const n = nowIST(); return +n.slice(11, 13) * 60 + +n.slice(14, 16); };
+    const tick5 = v => (Math.round(v * 20) / 20).toFixed(2);
+
+    /** The minute brain: records every poll for every stock with the funnel's read, learns every evening, predicts side per minute. */
+    function minuteCard(m) {
+      if (!m || m.ok === false) return '';
+      const need = m.minDays;
+      const pctDone = Math.min(100, Math.round(100 * m.daysRecorded / need));
+      const intro = `<p class="small muted" style="margin:0 0 8px;line-height:1.55">Records every minute for <b>every stock</b>: price, VWAP, buyer/seller dominance, order flow and the funnel's own BULL/BEAR read. Each evening it tests itself on days it had not seen, then retrains on all days including the stock-minutes it got wrong, plus the results of its own paper trades and of the trades you log, counted extra. This is automatic and continuous.</p>`;
+      if (m.phase === 'collecting') {
+        return `<div>${sectionH('Minute brain', 'collecting data')}${intro}<div class="prog" title="${m.daysRecorded} of ${need} days"><i style="width:${pctDone}%"></i></div>` +
+          `<p class="small" style="margin:8px 0 0;line-height:1.55"><b>${m.daysRecorded}</b> of ${need} trading days recorded${m.today.recording ? ` · today ${m.today.snapshots} minutes so far` : ''}. NSE publishes no minute history, so this brain has to watch the market itself. It cannot make a single call until it has about 15 days to train on, and it is not trusted before ${need}. Leave the app running during market hours.</p></div>`;
       }
+      const ev = m.evidence || {};
+      const ho = ev.heldOut;
+      const tiles = `<div class="mini">${stat('Right direction', ev.dirAccPct == null ? '—' : ev.dirAccPct + '%')}${stat('Days tested', ev.testDays ?? '—')}${stat('Held-out trades', ho ? ho.n : '—')}${stat('Avg per trade', ho && ho.avgNet != null ? signedPct(ho.avgNet) : '—', ho ? cls(ho.avgNet) : '')}</div>`;
+      const live = m.liveScore && m.liveScore.days ? `<p class="small muted" style="margin:8px 0 0">Live check on days it had not seen: ${m.liveScore.days} day${m.liveScore.days === 1 ? '' : 's'}, ${m.liveScore.accPct}% right${m.liveScore.trades ? `, ${m.liveScore.trades} trade${m.liveScore.trades === 1 ? '' : 's'} averaging ${signedPct(m.liveScore.avgNet)}` : ''}.</p>` : '';
+      const rows = (m.calls || []).map(c => `<tr><td class="l sym">${esc(c.sym)}</td><td class="l">${sideBadge(c.side)}</td><td>${px2(c.px)}</td><td class="${c.predPct >= 0 ? 'pos' : 'neg'}">${signedPct(c.predPct)}</td><td>${c.aboveThreshold ? 'yes' : 'no'}</td><td>${c.funnel === 'B' ? '<span class="pos">buyers</span>' : c.funnel === 'R' ? '<span class="neg">sellers</span>' : '—'}</td></tr>`).join('');
+      const table = rows ? `<div class="tw"><table class="t"><tr><th class="l">Stock</th><th class="l">Side</th><th>Price</th><th>Expected to 3:15</th><th>Clears bar?</th><th>Funnel</th></tr>${rows}</table></div>` : `<p class="small muted" style="margin:8px 0 0">Calls appear between 9:30 am and 2:30 pm while the market is open.</p>`;
+      const verdict = m.phase === 'trusted' ? 'Passed its own held-out test: its calls can be treated as real signals (still small money, still your decision).' : `Practice only: not yet proven. ${m.daysRecorded < need ? `It needs ${need} days of data before it can be trusted (${m.daysRecorded} so far).` : 'Its held-out test did not clear the bar.'}`;
+      const best = (m.calls || []).find(c => c.aboveThreshold && !c.vetoed);
+      const bestHtml = best ? `<div class="nowcard" style="margin-top:10px"><div class="nc-big">${best.side === 'BUY' ? 'Buy' : 'Short-sell'} ${esc(best.sym)} now</div><div class="small" style="margin-top:4px;line-height:1.5">Expected ${signedPct(best.predPct)} by 3:15 pm, funnel ${best.funnel === 'B' ? 'sees buyers' : best.funnel === 'R' ? 'sees sellers' : 'undecided'}. It also trades this call in the Paper tab and learns from that result and from what you log below.</div>${actRow('intraday', best.sym, best.side, { px: best.px, day: todayIST() })}</div>` : '';
+      return `<div>${sectionH('Minute brain', m.phase === 'trusted' ? 'trusted' : 'practice')}${intro}${tiles}<p style="margin:10px 0 4px;font-weight:700;line-height:1.5">${verdict}</p>${live}${bestHtml}${table}</div>`;
+    }
+
+    function realIntraday(d, why, minute) {
+      const el = $('rlTac');
+      const chipEl = $('rlIdyChip');
+      const setChip = (t, c) => { chipEl.textContent = t; chipEl.className = 'chip ' + c; };
+      const ev = d?.evidence;
+      if (!d || d.ok === false || !ev) { setChip('Not ready', 'mute'); el.innerHTML = `<div class="mw-warn">${esc(d?.note || d?.error || 'The same-day brain is not available.')}</div>`; return; }
+      const sm = x => (ev.summary || []).find(y => y.slip === x);
+      const fair = sm(0.0025);
+      const wallet = Number(real.cash) > 0 ? Number(real.cash) : 3600;
+      const mins = istMin();
+      const calls = d.calls || [];
+      const inWin = Boolean(d.marketOpen) && mins >= 560 && mins <= 615;
+      const pick = calls.find(c => c.aboveThreshold && !c.vetoed);
+      const vetoed = calls.find(c => c.aboveThreshold && c.vetoed);
+      const mf = d.marketFlow;
+      const REL = { with: ['backs it', 'pos'], against: ['against it', 'neg'], neutral: ['flat', ''], unknown: ['no read', ''] };
+      const relTxt = r => `<span class="${REL[r]?.[1] || ''}">${REL[r]?.[0] || '—'}</span>`;
+      window.__idyCalls = calls;
+      window.__idyDay = todayIST();
+      const padv = d.pad?.pad ?? 0.0025;
+      const kcal = d.calibration?.k ?? 0.4;
+      const thetaTxt = d.theta == null ? 'no bar' : `a predicted move of at least ${d.theta}%`;
+
+      // 1) the verdict, in one plain sentence
+      let headline, sub, hero = '';
+      if (!d.marketOpen) { setChip('Market closed', 'mute'); headline = 'No call right now'; sub = 'The brain makes its call at 9:20 am on the next trading day, once the opening gap is visible.'; }
+      else if (mins < 560) { setChip('Call at 9:20', 'mute'); headline = 'Wait for 9:20 am'; sub = 'The call needs the opening gap to have formed.'; }
+      else if (mins > 615) { setChip('Window closed', 'mute'); headline = 'Too late to start a trade today'; sub = 'The brain is built for the first hour (9:20 to 10:15 am). Later in the day the gap it reads is out of date. Wait for tomorrow.'; }
+      else if (!calls.length) { setChip('No data', 'mute'); headline = 'No call yet'; sub = d.note || 'Waiting for live prices.'; }
+      else if (!pick && vetoed) { setChip('Vetoed', 'mute'); headline = 'No trade today'; sub = `${vetoed.sym} cleared the brain's bar, but the live order flow is against it (${vetoed.side === 'BUY' ? 'sellers are still in control' : 'buyers are still in control'}). A bounce buy into selling is a falling knife, so the brain steps aside.`; }
+      else if (!pick) { setChip('Sit out today', 'mute'); headline = 'No trade today'; sub = `No stock clears the brain's bar (${thetaTxt}). Doing nothing is the right call on days like this.`; }
+      else {
+        setChip(d.status === 'ok' ? 'Call ready' : 'Thin edge', d.status === 'ok' ? 'ok' : 'warn');
+        const buy = pick.side === 'BUY';
+        const limitNum = Math.round(pick.px * (buy ? 1 + padv : 1 - padv) * 20) / 20;
+        const qty = Math.floor(wallet / (buy ? limitNum : pick.px));
+        headline = `${buy ? 'Buy' : 'Short-sell'} ${pick.sym} today`;
+        sub = d.status === 'ok' ? 'This call passed the brain\'s own test.' : 'The brain has only a small edge. Treat it as practice: watch it in the Paper tab first.';
+        if (qty < 1) hero = `<div class="mw-warn">One share of ${esc(pick.sym)} costs ${px2(pick.px)}, more than your ${inr(wallet)}. Skip it.</div>`;
+        else {
+          const limit = px2(limitNum);
+          const expect = Math.abs(pick.predPct) * kcal;
+          hero = `<div class="ord ${buy ? 'BUY' : 'SELL'}" style="margin:12px 0 0"><div class="ord-head">${sideBadge(pick.side)}<span class="ord-sym">${esc(pick.sym)}</span><span class="ord-big">${qty} share${qty === 1 ? '' : 's'} ≈ ${inr(qty * pick.px)}</span></div>` +
+            `<div class="lv"><div><div class="k">Price now</div><div class="v">${px2(pick.px)}</div><div class="small muted">opening gap ${signedPct(pick.gapPct, 1)}</div></div>` +
+            `<div><div class="k">Brain expects</div><div class="v pos">+${expect.toFixed(2)}% by the close</div><div class="small muted">${buy ? 'price goes up' : 'price goes down'} · raw model said ${Math.abs(pick.predPct).toFixed(2)}%, scaled by ${kcal.toFixed(2)} to what really followed such calls</div></div>` +
+            `<div><div class="k">${buy ? 'Do not pay more than' : 'Do not sell below'}</div><div class="v">${limit}</div><div class="small muted">use this as your limit price (${(padv * 100).toFixed(2)}% room, learned from real fills)</div></div>` +
+            `<div><div class="k">Get out</div><div class="v">by 3:15 pm</div><div class="small muted">${buy ? 'sell it' : 'buy it back'} the same day</div></div>` +
+            `<div><div class="k">Live order flow</div><div class="v">${relTxt(pick.flow?.relation)}</div><div class="small muted">${pick.flow?.relation === 'with' ? 'the funnel sees ' + (buy ? 'buyers' : 'sellers') + ' dominating' : pick.flow?.relation === 'unknown' ? 'no live funnel read for this stock' : 'the funnel is undecided'}</div></div></div>` +
+            `<ol class="steps" style="margin:10px 0 0 18px"><li>Open your broker and search <b>${esc(pick.sym)}</b>.</li><li>Choose <b>${buy ? 'Buy' : 'Sell (short)'}</b>, product <b>Intraday (MIS)</b>, order type <b>Limit</b>, quantity <b>${qty}</b>, price <b>${limit}</b>. If the price has already run past it, skip today.</li><li>Close the position yourself before <b>3:15 pm</b>. Never carry it overnight.</li></ol>${actRow('intraday', pick.sym, pick.side, { px: pick.px, qty, predPct: pick.predPct, day: todayIST() })}</div>`;
+        }
+      }
+      const mfTxt = mf && mf.tone !== 'unknown' && d.marketOpen ? `<div class="small muted" style="margin-top:6px">Market order flow right now: <b>${mf.tone}</b> (${mf.bull} stocks bullish, ${mf.bear} bearish, ${mf.flat} mixed).</div>` : '';
+      const hl = `<div class="nowcard ${pick && inWin ? '' : 'idle'}"><div class="nc-big">${esc(headline)}</div><div class="small" style="margin-top:6px;line-height:1.55">${esc(sub)}</div>${mfTxt}</div>`;
+
+      // 2) how good is this brain, honestly
+      const verdict = d.status === 'ok' ? 'It passed every test.' : d.status === 'marginal' ? 'It earns a little on average, but a bad fill wipes it out and a losing streak can take half your money. Practice first.' : 'It found no edge.';
+      const net25 = fair ? fair.avgNetPct : null;
+      const rs = net25 == null ? null : (net25 / 100) * wallet;
+      const tiles = `<div class="mini">${stat('Right direction', ev.accuracy.directionPct + '%')}${stat('Typical profit / trade', net25 == null ? '—' : signedPct(net25), net25 == null ? '' : cls(net25))}${stat('Trades won', fair ? fair.winPct + '%' : '—')}${stat('Worst dip', fair ? fair.maxDDPct + '%' : '—', 'neg')}</div>` +
+        `<p style="margin:10px 0 4px;font-weight:700;line-height:1.5">${verdict}</p><p class="small muted" style="margin:0;line-height:1.55">"Right direction" counts every stock on every day of 13 test years (50% is a coin flip). "Typical profit" is after charges with a fill 0.25% worse than the opening price${rs == null ? '' : `, about <b>${signedInr(rs)}</b> on ${inr(wallet)}`}.</p>`;
+
+      // 3) the other candidates and the evidence
+      const callRows = calls.map((c, i) => `<tr><td class="l sym">${esc(c.sym)}</td><td class="l">${sideBadge(c.side)}</td><td>${px2(c.px)}</td><td>${signedPct(c.gapPct, 1)}</td><td class="${c.predPct >= 0 ? 'pos' : 'neg'}">${signedPct(c.predPct * kcal)}</td><td>${c.aboveThreshold ? (c.vetoed ? 'yes, vetoed' : 'yes') : 'no'}</td><td>${relTxt(c.flow?.relation)}</td><td><button class="btn-ui" type="button" data-act="take" data-i="${i}">I took this</button></td></tr>`).join('');
+      const others = calls.length && inWin ? `<details class="how"><summary>Other candidates right now</summary><div class="tw"><table class="t"><tr><th class="l">Stock</th><th class="l">Side</th><th>Price</th><th>Gap</th><th>Expected</th><th>Clears bar?</th><th>Order flow</th><th></th></tr>${callRows}</table></div></details>` : '';
+      const mc = d.morning?.calls || [];
+      const morning = !inWin && mc.length ? `<div>${sectionH('Calls made this morning', 'recorded at 9:20, live price now')}<div class="tw"><table class="t"><tr><th class="l">Stock</th><th class="l">Side</th><th>Called at</th><th>Now</th><th>Result so far</th><th>Order flow then</th></tr>${mc.map(c => `<tr><td class="l sym">${esc(c.sym)}</td><td class="l">${sideBadge(c.side)}</td><td>${px2(c.px)}</td><td>${c.now ? px2(c.now) : '—'}</td><td class="${cls(c.movePct)}">${c.movePct == null ? '—' : signedPct(c.movePct)}</td><td>${relTxt(c.flowRelation)}</td></tr>`).join('')}</table></div><p class="small muted" style="margin:6px 0 0">Before 3:15 pm this is a snapshot, not a final result. After the close it is scored on the real NSE open and close in the Paper tab report card.</p></div>` : (!inWin && d.marketOpen ? `<p class="small muted" style="margin:0">No call was recorded this morning (the app was not running at 9:20), so there is nothing to show. Candidates are hidden outside 9:20 to 10:15 am because the brain reads the opening gap: later in the day the price is no longer the open.</p>` : '');
+      const yr = (ev.years || []).map(y => `<tr><td class="l">${y.year}</td><td>${y.dirAcc}%</td><td>${y.ic}</td><td>${y.trades}</td><td class="${y.net['0.0025'] >= 0 ? 'pos' : 'neg'}">${y.trades ? signedPct(y.net['0.0025']) : '—'}</td></tr>`).join('');
+      const rowF = (label, y) => y ? `<tr><td class="l">${label}</td><td>${y.trades}</td><td>${y.winPct}%</td><td class="${cls(y.avgNetPct)}">${signedPct(y.avgNetPct)}</td><td>${y.maxDDPct}%</td></tr>` : '';
+      const evid = `<details class="how"><summary>Accuracy and results, year by year</summary><div class="tw"><table class="t"><tr><th class="l">Fill quality</th><th>Trades</th><th>Won</th><th>Avg / trade</th><th>Worst dip</th></tr>${rowF('Perfect (the open price)', sm(0))}${rowF('0.25% worse', sm(0.0025))}${rowF('0.5% worse', sm(0.005))}</table></div>` +
+        `<div class="tw" style="margin-top:8px"><table class="t"><tr><th class="l">Year</th><th>Right direction</th><th>Rank corr.</th><th>Trades</th><th>Net / trade</th></tr>${yr}</table></div></details>`;
+      const whyNot = why ? `<details class="how"><summary>Why not 1–3 day delivery trades or simple gap rules?</summary><p class="small" style="line-height:1.6">${esc(why)}</p></details>` : '';
+      const limits = `<p class="small muted" style="margin:0;line-height:1.55">Honest limits: it only sees daily files (no minute data), so it assumes you buy near the opening price; the stock list is today's F&amp;O list (companies that failed are missing); the edge mostly comes from stocks that overshoot at the open and drift back. Short selling needs an Intraday (MIS) order and must be closed the same day.</p>`;
+      el.innerHTML = hl + hero + minuteCard(minute) + morning + `${liveIdyHtml(minute)}<details class="how"><summary>Backtest: how it did in past years (history, not live)</summary>${tiles}</details>` + others + evid + whyNot +
+        `<div class="row"><button id="rlToPaper" class="btn-ui" type="button">Watch it trade in paper money →</button></div>` + limits;
+      $('rlToPaper').addEventListener('click', () => showTab('paper'));
+    }
+
+    /** LIVE record only: results on the real market since the app started tracking. Backtests are labelled and kept apart. */
+    async function loadLive() {
+      try { paper = await (await fetch('/api/agent/paper', { cache: 'no-store' })).json(); } catch { /* keep old */ }
+      try { idy = await (await fetch('/api/agent/paper-intraday', { cache: 'no-store' })).json(); } catch { /* keep old */ }
+      const pp = paper?.paper, st = pp?.stats;
+      const el = $('rlLiveDel');
+      if (el) {
+        el.innerHTML = `<div>${sectionH('Live record', 'real market only, not a backtest')}` + (pp
+          ? `<div class="mini">${stat('Weeks finished', st ? st.weeks : 0)}${stat('Up weeks', st ? st.upWeeksPct + '%' : '—')}${stat('Avg week', st ? signedPct(st.avgWeekPct) : '—', st ? cls(st.avgWeekPct) : '')}${stat('Paper P/L', signedInr(pp.cash - pp.startCash + (pp.holdings || []).reduce((a, h) => a + (h.valueNow ?? h.valueAtOpen ?? 0), 0)))}</div>${st ? '' : `<p class="small muted" style="margin:8px 0 0">No finished live week yet (tracking since ${fmtShort(pp.createdDay)}). Backtest numbers are history, not live.</p>`}`
+          : '<p class="small muted" style="margin:0">Not tracking yet: start the delivery paper account in the Paper tab to build a live record. Backtest numbers are history, not live.</p>') + '</div>';
+      }
+    }
+    function liveIdyHtml(m) {
+      const sc = idy?.scorecard, a = idy?.account;
+      const t1 = sc && sc.days ? `${sc.accuracyPct}% ±${sc.marginPct ?? '?'}` : '—';
+      const tiles = `<div class="mini">${stat('Live accuracy', t1, sc && sc.days ? cls(sc.accuracyPct - 50) : '')}${stat('Days / stocks scored', sc ? sc.days + ' / ' + (sc.predictions || 0).toLocaleString('en-IN') : '0')}${stat('Paper trades (won)', a ? a.trades + (a.winPct == null ? '' : ' (' + a.winPct + '%)') : '—')}${stat('Paper P/L', a ? signedInr(a.pnl) : '—', a ? cls(a.pnl) : '')}</div>`;
+      const ls = m?.liveScore;
+      const mline = !m ? '' : m.phase === 'collecting' ? `Minute brain: collecting data (${m.daysRecorded} of ${m.minDays} days), no live result yet.` : `Minute brain live check: ${ls?.days || 0} day${ls?.days === 1 ? '' : 's'}${ls?.accPct != null ? ', ' + ls.accPct + '% right' : ''}${ls?.trades ? ', ' + ls.trades + ' trade' + (ls.trades === 1 ? '' : 's') + ' averaging ' + signedPct(ls.avgNet) : ''}.`;
+      return `<div>${sectionH('Live record', 'real market only, not a backtest')}${tiles}<p class="small muted" style="margin:8px 0 0;line-height:1.55">${sc && sc.days ? '' : 'The live accuracy starts after the next 9:20 call is scored that evening. '}${esc(mline)}</p></div>`;
+    }
+
+    async function tacticalLoad() {
+      let idr = null, why = '';
+      try { idr = await (await fetch('/api/agent/intraday?wallet=' + encodeURIComponent(Number(real.cash) || 3600), { cache: 'no-store' })).json(); } catch (e) { idr = { ok: false, error: 'Could not reach the agent: ' + e.message }; }
+      try { why = (await (await fetch('/api/agent/tactical', { cache: 'no-store' })).json()).reason || ''; } catch { /* optional */ }
+      let mn = null;
+      try { mn = await (await fetch('/api/agent/minute', { cache: 'no-store' })).json(); } catch { /* optional */ }
+      await loadLive();
+      realIntraday(idr, why, mn);
     }
     tacticalLoad();
-    setInterval(() => { if (activeTab === 'real' && !document.hidden && !document.activeElement?.matches?.('input')) { realAsk(); tacticalLoad(); } }, 45000);
+    setInterval(() => { if (activeTab === 'real' && !document.hidden && !document.activeElement?.matches?.('input')) { realAsk(); tacticalLoad(); loadJournal(); } }, 45000);
 
-    /* ------------------------------------------------------------- PAPER tab */
-    let paper = null;
-    const PK = 'agent.paper.cash';
-    async function loadPaper() {
-      try {
-        const r = await fetch('/api/agent/paper', { cache: 'no-store' });
-        paper = await r.json();
-        paperRender();
-      } catch (e) {
-        $('ppTop').innerHTML = `<div class="mw-warn">Could not reach the agent: ${esc(e.message)}</div>`;
+    /* ------------------------------------------------------------- JOURNAL: what I bought and sold on the assistant's advice */
+    let journal = null;
+    const recs = new Map(); // key -> { kind, sym, side, rec } for the "I bought this" buttons
+    const recKey = (kind, sym, day) => `${kind}:${sym}:${day}`;
+    const jPost = async (path, body) => { try { return await (await fetch('/api/agent/journal/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json(); } catch (e) { return { ok: false, error: e.message }; } };
+    async function loadJournal() {
+      try { journal = await (await fetch('/api/agent/journal', { cache: 'no-store' })).json(); } catch { journal = { ok: false }; }
+      renderPositions();
+      renderLearning();
+    }
+    const afterJournalChange = async () => { await loadJournal(); realAsk(); tacticalLoad(); };
+    const findPos = (kind, sym, day) => journal?.positions?.find(p => p.kind === kind && p.sym === sym && (p.rec?.day || p.entryDay) === day);
+
+    /** Buttons under a recommendation: log that I took it, or that I am not taking it. */
+    function actRow(kind, sym, side, rec) {
+      const day = rec.day || todayIST();
+      const key = recKey(kind, sym, day);
+      recs.set(key, { kind, sym, side, rec: { ...rec, day } });
+      const have = findPos(kind, sym, day);
+      if (have) return `<div class="actrow done"><b class="pos">✓ Logged</b> · you ${have.side === 'SELL' ? 'sold short' : 'bought'} ${have.qty} at ${px2(have.entryPx)}. It is tracked under "Your open positions".</div>`;
+      const skipped = journal?.skips?.find(s => s.kind === kind && s.sym === sym && s.entryDay === day);
+      if (skipped) return `<div class="actrow done muted">You are not taking this one. The assistant will check later how it would have done on the real prices.</div>`;
+      const verb = kind === 'intraday' && side === 'SELL' ? 'I sold (short) this' : 'I bought this';
+      return `<div class="actrow" data-key="${esc(key)}"><button class="mw-btn" type="button" data-act="bought">✓ ${verb}</button><button class="btn-ui" type="button" data-act="skip">Not taking it</button><span class="small muted">tell it what you did and it will track the trade</span></div>`;
+    }
+
+    /** A small form (inside the page, not a pop-up) to log a purchase or a sale. */
+    function logForm({ mode, kind, sym = '', side = 'BUY', qty = '', px = '', id = '', max = null, symEdit = false, sideEdit = false }) {
+      const cap = mode === 'sell' ? 'I sold' : kind === 'intraday' && side === 'SELL' ? 'I sold short' : 'I bought';
+      return `<form class="logform" data-form="${mode}" data-kind="${kind}" data-id="${esc(id)}" novalidate>` +
+        (symEdit ? `<label>Stock<input class="mw-in" name="sym" value="${esc(sym)}" placeholder="e.g. GAIL" maxlength="20" autocapitalize="characters" autocomplete="off"></label>` : `<div class="lf-sym">${cap} <b>${esc(sym)}</b></div><input type="hidden" name="sym" value="${esc(sym)}">`) +
+        (sideEdit ? `<label>Side<select class="mw-in" name="side"><option value="BUY">Bought</option><option value="SELL">Sold short</option></select></label>` : `<input type="hidden" name="side" value="${esc(side)}">`) +
+        `<label>Shares<input class="mw-in" name="qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(qty)}"${max ? ` max="${max}"` : ''}></label>` +
+        `<label>Price ₹<input class="mw-in" name="px" type="number" min="0" step="0.05" inputmode="decimal" value="${esc(px)}"></label>` +
+        `<label>Date<input class="mw-in" name="day" type="date" value="${todayIST()}"></label>` +
+        `<div class="lf-btns"><button class="mw-btn" type="submit">Save</button><button class="btn-ui" type="button" data-act="cancel">Cancel</button></div><div class="lf-err small neg"></div></form>`;
+    }
+    const livePx = sym => lastAdvice?.orders?.find(o => o.sym === sym)?.px ?? null;
+
+    function applyToWallet(kind, mode, row) {
+      // keep "Your money" in step with what was bought or sold
+      if (kind === 'delivery') {
+        const i = real.holdings.findIndex(h => String(h.sym).toUpperCase() === row.sym);
+        if (mode === 'buy') {
+          real.cash = String(Math.max(0, Math.round(Number(real.cash || 0) - row.qty * row.px * 1.0012)));
+          if (i >= 0) { const q0 = Number(real.holdings[i].qty) || 0; const a0 = Number(real.holdings[i].avg) || row.px; real.holdings[i].qty = String(q0 + row.qty); real.holdings[i].avg = String(+((q0 * a0 + row.qty * row.px) / (q0 + row.qty)).toFixed(2)); }
+          else real.holdings.push({ sym: row.sym, qty: String(row.qty), avg: String(row.px) });
+        } else {
+          real.cash = String(Math.max(0, Math.round(Number(real.cash || 0) + row.qty * row.px - (row.exitCharges || 0))));
+          if (i >= 0) { const left = (Number(real.holdings[i].qty) || 0) - row.qty; if (left > 0) real.holdings[i].qty = String(left); else real.holdings.splice(i, 1); }
+        }
+      } else if (mode === 'sell') {
+        real.cash = String(Math.max(0, Math.round(Number(real.cash || 0) + (row.net || 0))));
       }
+      saveReal();
+      $('rlCash').value = real.cash;
+      holdEditor();
+    }
+
+    async function submitForm(form) {
+      const f = form.elements;
+      const mode = form.dataset.form;
+      const kind = form.dataset.kind;
+      const err = form.querySelector('.lf-err');
+      const body = { kind, sym: String(f.sym.value || '').trim().toUpperCase(), side: f.side.value, qty: Number(f.qty.value), px: Number(f.px.value), day: f.day.value };
+      if (!SYMRE.test(body.sym)) { err.textContent = 'Type the stock symbol, for example GAIL.'; return; }
+      if (!(body.qty >= 1) || Math.floor(body.qty) !== body.qty) { err.textContent = 'Shares must be a whole number, 1 or more.'; return; }
+      if (!(body.px > 0)) { err.textContent = 'Type the price you got.'; return; }
+      form.querySelector('[type=submit]').disabled = true;
+      let out;
+      if (mode === 'sell') out = await jPost('close', { id: form.dataset.id, qty: body.qty, px: body.px, day: body.day });
+      else {
+        const k = form.dataset.key;
+        const r = k ? recs.get(k) : null;
+        out = await jPost('buy', { ...body, rec: r ? r.rec : undefined });
+      }
+      if (!out.ok) { err.textContent = out.error || 'That did not work.'; form.querySelector('[type=submit]').disabled = false; return; }
+      if (mode === 'sell') applyToWallet(kind, 'sell', { sym: out.result.sym, qty: out.result.qty, px: out.result.exitPx, exitCharges: out.result.exitCharges, net: out.result.net });
+      else applyToWallet(kind, 'buy', { sym: body.sym, qty: body.qty, px: body.px });
+      await afterJournalChange();
+    }
+
+    const ACTION_LABEL = { HOLD: 'HOLD', SELL_OPEN: 'SELL AT OPEN', SELL_NOW: 'SELL NOW', STOP: 'EXIT NOW', CLOSE_SOON: 'CLOSE SOON', CLOSE_NOW: 'CLOSE NOW', OVERNIGHT: 'CLOSE IT' };
+    const ACTION_TONE = { HOLD: 'hold', SELL_OPEN: 'act', SELL_NOW: 'act', STOP: 'alert', CLOSE_SOON: 'act', CLOSE_NOW: 'alert', OVERNIGHT: 'alert' };
+
+    const humanDates = t => String(t || '').replace(/\d{4}-\d{2}-\d{2}/g, d => fmtDow(d));
+    function posCard(p) {
+      const g = p.guide || {};
+      const plan = p.kind === 'delivery' ? lastAdvice?.orders?.find(o => o.sym === p.sym && (o.side === 'KEEP' || o.side === 'SELL')) : null;
+      const planLine = !plan ? '' : plan.side === 'KEEP' ? `This week's plan: <b>keep</b> until ${fmtDow(plan.holdUntil || lastAdvice.holdUntil)}.` : `This week's plan: <b>sell</b> at the open on ${fmtDow(lastAdvice.entryDay)}.`;
+      let bar = '';
+      if (p.kind === 'delivery' && p.rec?.holdUntil && g.daysLeft != null) {
+        const total = Math.max(1, Math.round((Date.parse(p.rec.holdUntil + 'T12:00:00Z') - Date.parse(p.entryDay + 'T12:00:00Z')) / 86400000));
+        const done = Math.min(100, Math.max(0, Math.round(100 * (1 - g.daysLeft / total))));
+        bar = `<div class="prog" title="${g.daysLeft} day(s) left"><i style="width:${done}%"></i></div>`;
+      }
+      const stop = p.kind === 'delivery' && p.rec?.stop ? `<span class="muted small"> · emergency exit ${px2(p.rec.stop)}</span>` : '';
+      const mark = g.markPct == null ? '<span class="muted small">no live price</span>' : `<span class="${cls(g.markPct)}">${signedInr(g.markRs)} <small>(${signedPct(g.markPct)})</small></span>`;
+      return `<div class="hold-card ${ACTION_TONE[g.action] || 'hold'}" data-pos="${esc(p.id)}"><div class="ord-head"><span class="badge ${g.action === 'HOLD' ? '' : g.action === 'STOP' || g.action === 'CLOSE_NOW' || g.action === 'OVERNIGHT' ? 'SELL' : 'BUY'}">${ACTION_LABEL[g.action] || 'HOLD'}</span><span class="ord-sym">${esc(p.sym)}</span>` +
+        `<span class="muted small">${p.qty} × ${px2(p.entryPx)}${p.side === 'SELL' ? ' (short)' : ''} · ${fmtShort(p.entryDay)}</span><span class="ord-big">${mark}</span></div>` +
+        `<div class="pos-h">${esc(humanDates(g.headline))}</div><div class="small muted" style="line-height:1.5">${esc(humanDates(g.detail))}${stop}${g.ltp ? ` · live ${px2(g.ltp)}` : ''}</div>${planLine ? `<div class="small" style="margin-top:4px">${planLine}</div>` : ''}${bar}` +
+        `<div class="row" style="margin-top:8px"><button class="btn-ui" type="button" data-act="sell" data-id="${esc(p.id)}">${p.side === 'SELL' ? 'I bought it back' : 'I sold'}</button><button class="btn-ui ghost" type="button" data-act="remove" data-id="${esc(p.id)}" title="Delete a mistaken entry">Remove</button></div><div class="sellhost"></div></div>`;
+    }
+
+    function renderPositions() {
+      for (const [kind, id] of [['delivery', 'rlPosDel'], ['intraday', 'rlPosIdy']]) {
+        const host = $(id);
+        if (!host) continue;
+        if (host.querySelector('form input:focus')) continue; // never rebuild under someone typing
+        const ps = (journal?.positions || []).filter(p => p.kind === kind);
+        host.innerHTML = ps.length ? `<div class="sect-h"><span>Your open ${kind === 'delivery' ? 'delivery' : 'intraday'} ${ps.length === 1 ? 'position' : 'positions'}</span><span>tracked with live prices</span></div>${ps.map(posCard).join('')}` : '';
+      }
+    }
+
+    function renderLearning() {
+      const el = $('rlLearn');
+      if (!el) return;
+      if (el.querySelector('form input:focus')) return;
+      const j = journal;
+      if (!j || j.ok === false) { el.innerHTML = '<p class="muted small">Loading…</p>'; return; }
+      const st = j.stats, fl = j.fills, cal = j.calibration;
+      const none = st.closed === 0;
+      const tiles = `<div class="mini">${stat('Trades you logged', st.closed)}${stat('Your net result', none ? '—' : signedInr(st.net), none ? '' : cls(st.net))}${stat('Won', st.winPct == null ? '—' : st.winPct + '%')}${stat('Exits on plan date', st.onPlanPct == null ? '—' : st.onPlanPct + '%')}</div>`;
+      const fillTxt = fl.n === 0
+        ? 'No fills logged yet. Log your first purchase and it starts measuring how far from the shown price you really get filled, so the limit prices it suggests actually fill.'
+        : `Your last ${fl.n} fill${fl.n === 1 ? '' : 's'} ${fl.n === 1 ? 'was' : 'were'} on average <b>${Math.abs(fl.avgAdversePct).toFixed(2)}% ${fl.avgAdversePct >= 0 ? 'worse' : 'better'}</b> than the price shown. Suggested limit prices are now padded by <b>${(fl.pad * 100).toFixed(2)}%</b>.`;
+      const calTxt = `Its same-day predictions were too bold: on its test trades it expected about 2.3% and about 0.9% happened. It now shows <b>${cal.k.toFixed(2)}×</b> of what the neural net says. That factor is re-estimated from <b>${cal.nLog.toLocaleString('en-IN')}</b> test trades, <b>${cal.nPaper}</b> paper trade${cal.nPaper === 1 ? '' : 's'} and <b>${cal.nReal}</b> of yours.`;
+      let decTxt;
+      if (st.skippedSettled < 3) decTxt = `Calls you skipped are checked against the real prices once the trading days finish. ${st.skipped ? `${st.skipped} waiting.` : 'None skipped yet.'} Too few to say anything about your choices yet.`;
+      else {
+        const diff = (st.takenAvgNetPct ?? 0) - st.skippedAvgNetPct;
+        decTxt = `Calls you <b>skipped</b> would have averaged <b class="${cls(st.skippedAvgNetPct)}">${signedPct(st.skippedAvgNetPct)}</b> per trade after charges (${st.skippedSettled} checked); the ones you <b>took</b> averaged <b class="${cls(st.takenAvgNetPct)}">${st.takenAvgNetPct == null ? '—' : signedPct(st.takenAvgNetPct)}</b>. ${st.takenAvgNetPct == null ? '' : diff < -0.3 ? 'Your skips have been better than your takes so far.' : diff > 0.3 ? 'Following its calls has paid more than skipping them so far.' : 'No clear difference yet.'}`;
+      }
+      const learned = `<div class="learn"><div class="lrow"><div class="lt">Your fills</div><div>${fillTxt}</div></div><div class="lrow"><div class="lt">Its predictions</div><div>${calTxt}</div></div><div class="lrow"><div class="lt">Your decisions</div><div>${decTxt}</div></div></div>`;
+      const rows = (j.closed || []).slice(0, 30).map(c => `<tr><td class="l">${fmtShort(c.exitDay)}</td><td class="l">${c.kind === 'delivery' ? 'Delivery' : 'Intraday'}</td><td class="l sym">${esc(c.sym)}</td><td>${c.qty}</td><td>${px2(c.entryPx)} → ${px2(c.exitPx)}</td><td class="${cls(c.net)}">${signedInr(c.net)} <span class="small">${signedPct(c.retPct, 1)}</span></td><td class="l small">${c.kind === 'delivery' ? (c.onPlan == null ? '—' : c.onPlan ? 'on plan date' : 'off plan date') : '—'}</td><td class="small ${c.adverseFillPct > 0.5 ? 'neg' : ''}">${c.adverseFillPct == null ? '—' : signedPct(c.adverseFillPct, 2)}</td></tr>`).join('');
+      const table = rows ? `<div class="tw tall"><table class="t"><tr><th class="l">Closed</th><th class="l">Type</th><th class="l">Stock</th><th>Shares</th><th>In → Out</th><th>Net</th><th class="l">Exit</th><th>Fill vs shown</th></tr>${rows}</table></div>` : '<p class="muted small" style="margin:0">Your closed trades appear here with the result, whether you sold on the planned day, and how your fill compared with the shown price.</p>';
+      el.innerHTML = tiles + learned + `<div>${sectionH('Your trades', 'newest first')}${table}</div>` +
+        `<p class="small muted" style="margin:0;line-height:1.55">What it does <b>not</b> do: retrain its neural network on your handful of trades, because a few trades would only teach it noise. It learns what a few trades can really teach: how your fills differ from the shown price, how much of its prediction really happens, and what skipping costs. Paper-trading results feed the same numbers every session.</p>`;
+    }
+
+    /* one delegated handler for every journal button on the Real tab */
+    $('tab-real').addEventListener('click', async e => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const act = b.dataset.act;
+      if (act === 'bought') {
+        const row = b.closest('.actrow');
+        const r = recs.get(row.dataset.key);
+        const live = r.kind === 'delivery' ? (livePx(r.sym) ?? r.rec.px) : r.rec.px;
+        row.innerHTML = logForm({ mode: 'buy', kind: r.kind, sym: r.sym, side: r.side, qty: r.rec.qty ?? '', px: live ?? '' });
+        row.querySelector('form').dataset.key = row.dataset.key;
+        row.querySelector('input[name=qty]').focus();
+      } else if (act === 'skip') {
+        const row = b.closest('.actrow');
+        const r = recs.get(row.dataset.key);
+        b.disabled = true;
+        const out = await jPost('skip', { kind: r.kind, sym: r.sym, side: r.side, rec: r.rec });
+        if (!out.ok) { alert(out.error || 'That did not work.'); b.disabled = false; return; }
+        await afterJournalChange();
+      } else if (act === 'cancel') {
+        b.closest('form').remove();
+        await afterJournalChange();
+      } else if (act === 'sell') {
+        const card = b.closest(".hold-card");
+        const p = journal.positions.find(x => x.id === b.dataset.id);
+        const host = card.querySelector('.sellhost');
+        host.innerHTML = logForm({ mode: 'sell', kind: p.kind, sym: p.sym, side: p.side, qty: p.qty, px: p.guide?.ltp ?? '', id: p.id, max: p.qty });
+        host.querySelector('input[name=px]').focus();
+      } else if (act === 'remove') {
+        if (confirm('Remove this entry? Use this only for a mistake: it will not count as a trade.')) { await jPost('remove', { id: b.dataset.id }); await afterJournalChange(); }
+      } else if (act === 'take' || act === 'manual') {
+        const kind = b.dataset.kind;
+        const host = $(kind === 'delivery' ? 'rlManualDel' : 'rlManualIdy');
+        if (act === 'take') {
+          const c = (window.__idyCalls || [])[Number(b.dataset.i)];
+          const d = window.__idyDay;
+          recs.set(recKey('intraday', c.sym, d), { kind: 'intraday', sym: c.sym, side: c.side, rec: { px: c.px, qty: null, predPct: c.predPct, day: d } });
+          host.innerHTML = logForm({ mode: 'buy', kind: 'intraday', sym: c.sym, side: c.side, qty: Math.max(1, Math.floor((Number(real.cash) || 3600) / c.px)), px: c.px });
+          host.querySelector('form').dataset.key = recKey('intraday', c.sym, d);
+        } else host.innerHTML = logForm({ mode: 'buy', kind, symEdit: true, sideEdit: kind === 'intraday' });
+        host.querySelector('input').focus();
+        host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    });
+    $('tab-real').addEventListener('submit', e => { const f = e.target.closest('form[data-form]'); if (f) { e.preventDefault(); submitForm(f); } });
+    loadJournal().then(() => { realAsk(); tacticalLoad(); });
+
+    /* ------------------------------------------------------------- PAPER tab: two accounts side by side */
+    let paper = null;   // delivery (weekly) account
+    let idy = null;     // intraday (same-day) account
+    const PK = 'agent.paper.cash';
+    const PKI = 'agent.paper.idy.cash';
+    const fmtShort = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—';
+    const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '');
+    const signedInr = v => (v == null ? '—' : sgn(v) + '₹' + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }));
+    const signedPct = (v, d = 2) => (v == null ? '—' : sgn(v) + Math.abs(v).toFixed(d) + '%');
+
+    async function loadPaper() {
+      try { paper = await (await fetch('/api/agent/paper', { cache: 'no-store' })).json(); } catch (e) { paper = { error: e.message }; }
+      try { idy = await (await fetch('/api/agent/paper-intraday', { cache: 'no-store' })).json(); } catch (e) { idy = { error: e.message }; }
+      paperRender();
     }
     async function paperPost(path, body) {
       const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
@@ -765,79 +1153,130 @@
       await loadPaper();
     }
 
-    function paperRender() {
-      const top = $('ppTop');
-      const body = $('ppBody');
-      const keepCash = document.getElementById('ppCash')?.value;
+    /** A small area chart for one account: dashed line at the starting money, hover for the exact value. */
+    function miniCurve(host, pts, { color = 'var(--c1)', ref = null, h = 190 } = {}) {
+      host.innerHTML = '';
+      if (pts.length < 2) { host.innerHTML = '<p class="muted small" style="margin:0">The line appears after the first finished trade.</p>'; return; }
+      const W = Math.max(300, host.clientWidth || 560), H = h, m = { l: 54, r: 14, t: 12, b: 24 };
+      const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Account value over time' }, host);
+      const vals = pts.map(p => p.v).concat(ref != null ? [ref] : []);
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (hi - lo < 1) { lo -= 1; hi += 1; }
+      const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+      const X = i => m.l + (i / (pts.length - 1)) * (W - m.l - m.r);
+      const Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+      const step = niceStep((hi - lo) / 3);
+      for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+        svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: 'var(--grid)' }, svg);
+        const t = svgEl('text', { x: m.l - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--s-muted)' }, svg); t.textContent = '₹' + Math.round(v).toLocaleString('en-IN');
+      }
+      if (ref != null) svgEl('line', { x1: m.l, x2: W - m.r, y1: Y(ref), y2: Y(ref), stroke: 'var(--s-muted)', 'stroke-dasharray': '4 4', 'stroke-width': 1 }, svg);
+      const line = pts.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(p.v).toFixed(1)).join('');
+      const gid = 'g' + Math.random().toString(36).slice(2, 8);
+      const defs = svgEl('defs', {}, svg);
+      const gr = svgEl('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+      svgEl('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': 0.22 }, gr);
+      svgEl('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': 0 }, gr);
+      svgEl('path', { d: `${line}L${X(pts.length - 1).toFixed(1)},${H - m.b}L${m.l},${H - m.b}Z`, fill: `url(#${gid})` }, svg);
+      svgEl('path', { d: line, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+      for (const [i, anchor] of [[0, 'start'], [pts.length - 1, 'end']]) {
+        const t = svgEl('text', { x: X(i), y: H - 6, 'text-anchor': anchor, 'font-size': 11, fill: 'var(--s-muted)' }, svg); t.textContent = fmtDay(pts[i].d);
+      }
+      const last = pts[pts.length - 1];
+      svgEl('circle', { cx: X(pts.length - 1), cy: Y(last.v), r: 4.5, fill: color, stroke: 'var(--s-raised)', 'stroke-width': 2 }, svg);
+      const tip = document.createElement('div'); tip.className = 'tip'; host.appendChild(tip);
+      const cross = svgEl('line', { y1: m.t, y2: H - m.b, stroke: 'var(--s-muted)', opacity: 0 }, svg);
+      const dot = svgEl('circle', { r: 4.5, fill: color, stroke: 'var(--s-raised)', 'stroke-width': 2, opacity: 0 }, svg);
+      const hit = svgEl('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }, svg);
+      hit.addEventListener('mousemove', ev => {
+        const box = svg.getBoundingClientRect();
+        const px = (ev.clientX - box.left) * (W / box.width);
+        const i = Math.max(0, Math.min(pts.length - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * (pts.length - 1))));
+        const p = pts[i];
+        cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('opacity', 1);
+        dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(p.v)); dot.setAttribute('opacity', 1);
+        tip.style.display = 'block';
+        tip.innerHTML = `${fmtDay(p.d)}<br><b>${inr(p.v)}</b>` + (ref != null ? ` <span class="${cls(p.v - ref)}">${signedInr(p.v - ref)}</span>` : '');
+        tip.style.left = Math.min(Math.max(0, X(i) * (box.width / W) + 12), box.width - 130) + 'px';
+        tip.style.top = Math.max(0, Y(p.v) * (box.height / H) - 44) + 'px';
+      });
+      hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); });
+    }
+
+    const stat = (k, v, c = '') => `<div class="mstat"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`;
+    const hero = (value, pnl, pnlPct, since) =>
+      `<div class="hero"><div class="k">Account value</div><div class="big">${inr(value)}</div>` +
+      `<div class="d ${cls(pnl)}">${signedInr(pnl)} <span>(${signedPct(pnlPct)})</span><span class="muted"> since ${fmtDay(since)}</span></div></div>`;
+    const sectionH = (t, right = '') => `<div class="sect-h"><span>${t}</span><span>${right}</span></div>`;
+    const startBox = (id, label, val, btnId, btnLabel) =>
+      `<div class="pp-start"><div><label for="${id}">${label}</label><input id="${id}" class="mw-in" type="number" min="1000" step="1" inputmode="numeric" value="${esc(val)}" placeholder="e.g. 10000"></div><button id="${btnId}" class="mw-btn" type="button">${btnLabel}</button></div>`;
+    const sideBadge = s => `<span class="badge ${s === 'BUY' ? 'BUY' : s === 'SELL' ? 'SELL' : ''}">${s === 'SELL' ? 'SHORT' : esc(s)}</span>`;
+
+    /* ---- delivery column (weekly) ---- */
+    function deliveryColumn() {
+      const el = $('colDel');
       const pp = paper?.paper;
-      const saved = (recall(PK).v ?? '');
-      const cashBox = v => `<div><label for="ppCash">Paper money (₹)</label><input id="ppCash" class="mw-in" type="number" min="1000" step="1" inputmode="numeric" value="${esc(keepCash ?? v)}" placeholder="e.g. 10000"></div>`;
+      const keepCash = document.getElementById('ppCash')?.value;
+      const head = (chip) => `<div class="pcol-head"><div><h2>Delivery</h2><div class="sub">weekly · buys at Monday's open, holds about a week</div></div>${chip}</div>`;
+      if (paper?.error) { el.innerHTML = head('') + `<div class="pcol-body"><div class="mw-warn">Could not reach the agent: ${esc(paper.error)}</div></div>`; return; }
       if (!pp) {
-        top.innerHTML = `<p class="help-text small">Pick an amount of pretend money. The agents will trade it on the <b>real market</b> every week with real prices, real whole-share counts and real charges, using everything they have learned. Only the amount is yours to change.</p>` +
-          `<div class="pp-start">${cashBox(saved || 10000)}<button id="ppStart" class="mw-btn" type="button">Start paper account</button></div>`;
-        body.innerHTML = '';
+        el.innerHTML = head('<span class="chip mute">Not started</span>') + `<div class="pcol-body">` +
+          `<p class="help-text small" style="margin:0">Pick an amount of pretend money. The agents trade it on the <b>real market</b> every week with real prices, whole shares and real charges. Decisions come after Friday's close; trades book at Monday's real open.</p>` +
+          startBox('ppCash', 'Paper money (₹)', keepCash ?? (recall(PK).v || 10000), 'ppStart', 'Start delivery account') + `</div>`;
         $('ppStart').addEventListener('click', () => { const v = Number($('ppCash').value); store(PK, { v }); paperPost('/api/agent/paper/start', { cash: v }); });
         return;
       }
       const val = pp.valueNow ?? pp.valueAtOpen;
       const pnl = val - pp.startCash;
-      const k = (label, v, sub, c = '') => `<div class="kpi"><div class="k">${label}</div><div class="v ${c}">${v}</div><div class="s">${sub}</div></div>`;
-      const liveNote = pp.live?.available ? (pp.live.allLive ? 'live prices' : 'live where available') : 'at the last Monday open';
-      top.innerHTML =
-        `<div class="kpis">` +
-        k('Account value', inr(val), liveNote) +
-        k('Profit / loss', `${pnl >= 0 ? '+' : '−'}${inr(Math.abs(pnl))}`, `${pct(100 * pnl / pp.startCash)} since ${fmtDay(pp.createdDay)}`, cls(pnl)) +
-        k('Started with', inr(pp.startCash), `${pp.weeksTraded} week${pp.weeksTraded === 1 ? '' : 's'} traded`) +
-        k('Cash in account', inr(pp.cash), 'not invested right now') +
-        `</div>` +
-        `<div class="pp-start" style="margin-top:14px">${cashBox(pp.startCash)}<button id="ppRestart" class="btn-ui" type="button">Restart with this amount</button><button id="ppStop" class="btn-ui" type="button">Delete account</button><span class="muted small">Restarting wipes this paper account's history; the agents' knowledge is untouched.</span></div>` +
-        (pp.wallet.warnLow || pp.wallet.warnHigh ? `<div class="mw-warn">The agents trained on wallets of ₹5,000 to ₹20,000. Which stocks rank best still applies fully; how much to trade versus hold was learned at that size.</div>` : '');
-      $('ppRestart').addEventListener('click', () => {
-        const v = Number($('ppCash').value);
-        if (confirm(`Restart the paper account with ${inr(v)}? Its current history will be erased.`)) { store(PK, { v }); paperPost('/api/agent/paper/start', { cash: v }); }
-      });
-      $('ppStop').addEventListener('click', () => { if (confirm('Delete the paper account and its history?')) paperPost('/api/agent/paper/stop'); });
+      const st = pp.stats;
+      const chip = pp.status === 'waiting' ? '<span class="chip mute">Waiting for next decision</span>' : '<span class="chip ok">Running</span>';
 
-      // plan
-      let planHtml = '';
+      let now;
       if (pp.status === 'waiting') {
-        planHtml = `<div class="banner idle"><div class="big">Waiting for the next decision</div><div class="when">${esc(pp.note || '')}</div></div>`;
+        now = `<div class="nowcard idle"><div class="nc-t">Waiting for the next decision</div><div class="small muted">${esc(pp.note || '')}</div></div>`;
       } else if (pp.plan) {
         const pl = pp.plan;
-        const cards = pl.picks.map(p => {
+        const held = /^Hold/.test(pl.action);
+        const rowsH = pl.picks.map(p => {
           const px = p.nowPx || p.close;
           const shares = p.kept ? null : (p.sharesApprox == null ? null : (px > 0 ? Math.floor(pl.slot / (px * 1.0013)) : null));
           const tag = p.kept ? 'KEEP' : 'BUY';
-          const sz = p.kept ? 'already held' : p.index ? 'index fund units at the open' : shares != null ? `≈ ${shares} share${shares === 1 ? '' : 's'}` : '—';
-          return `<div class="ord ${tag}"><div class="ord-head"><span class="badge ${tag === 'BUY' ? 'BUY' : ''}">${tag}</span><span class="ord-sym">${esc(p.sym)}</span><span class="ord-big">${sz}</span></div>` +
-            `<div class="lv">${p.pred != null ? lv('Brains expect', `${pct(p.pred)} vs market`, `${p.up}% chance to beat it`) : ''}${px > 0 ? lv(p.nowPx ? 'Price now (live)' : 'Last close', px2(px)) : ''}</div></div>`;
+          const sz = p.kept ? 'already held' : p.index ? 'index fund units' : shares != null ? `≈ ${shares} share${shares === 1 ? '' : 's'}` : '—';
+          return `<div class="pickrow"><span class="badge ${tag === 'BUY' ? 'BUY' : ''}">${tag}</span><b>${esc(p.sym)}</b><span class="muted small">${sz}</span><span class="push small">${p.pred != null ? `expects ${signedPct(p.pred, 1)} vs market` : ''}${px > 0 ? ` · ${px2(px)}` : ''}</span></div>`;
         }).join('');
-        const held = /^Hold/.test(pl.action);
-        planHtml = `<div class="banner"><div class="big">${esc(pl.action)}</div><div class="when">${held ? 'No trades this week.' : `Paper trades at the real open on <b>${pl.entry ? fmtDow(pl.entry) : 'the next session'}</b> (about ${inr(pl.slot)} per stock)`}${pl.exit ? `, valued at the open on <b>${fmtDow(pl.exit)}</b>` : ''}. ` +
-          `The account books the trade automatically once that day's NSE price file arrives in the evening, so share counts above are estimates.</div></div>` + cards;
+        now = `<div class="nowcard"><div class="nc-t">${esc(pl.action)}</div><div class="small muted" style="margin-bottom:8px">${held ? 'No trades this week.' : `Booked automatically at the real open on <b>${pl.entry ? fmtDow(pl.entry) : 'the next session'}</b> (about ${inr(pl.slot)} per stock)`}${pl.exit ? `, valued at the open on <b>${fmtDow(pl.exit)}</b>` : ''}.</div>${rowsH}</div>`;
       } else {
-        planHtml = `<div class="banner idle"><div class="big">Nothing pending</div><div class="when">This week's picks are already bought. The next decision comes after Friday's close.</div></div>`;
+        now = `<div class="nowcard idle"><div class="nc-t">Nothing pending</div><div class="small muted">This week's picks are already bought. The next decision comes after Friday's close.</div></div>`;
       }
 
-      // holdings
-      const hrows = pp.holdings.map(h => `<tr><td class="l sym" style="font-weight:700">${esc(h.sym)}</td><td>${h.shares ?? '—'}</td><td>${px2(h.buyPx)}</td><td>${h.nowPx ? px2(h.nowPx) : '—'}</td><td class="${cls(h.pnlPct)}">${h.pnlPct == null ? '—' : pct(h.pnlPct)}</td><td>${inr(h.valueNow ?? h.valueAtOpen)}</td><td class="l">${fmtDay(h.since)}</td></tr>`).join('');
-      const holdHtml = `<section class="card-section"><div class="card-head"><h2>What the account holds</h2><span class="muted small">cash ${inr(pp.cash)}</span></div>` +
-        (hrows ? `<div class="tw"><table class="t"><tr><th class="l">Stock</th><th>Shares</th><th>Bought at</th><th>Now</th><th>Change</th><th>Value</th><th class="l">Since</th></tr>${hrows}</table></div>` : '<p class="muted small">Nothing held right now: all in cash.</p>') + '</section>';
+      const hrows = pp.holdings.map(h => `<tr><td class="l sym">${esc(h.sym)}</td><td>${h.shares ?? '—'}</td><td>${px2(h.buyPx)}</td><td>${h.nowPx ? px2(h.nowPx) : '—'}</td><td class="${cls(h.pnlPct)}">${h.pnlPct == null ? '—' : signedPct(h.pnlPct)}</td><td>${inr(h.valueNow ?? h.valueAtOpen)}</td></tr>`).join('');
+      const holdings = hrows
+        ? `<div class="tw"><table class="t"><tr><th class="l">Holding</th><th>Shares</th><th>Bought</th><th>Now</th><th>Change</th><th>Value</th></tr>${hrows}</table></div>`
+        : '<p class="muted small" style="margin:0">Nothing held right now: all cash.</p>';
 
-      // weekly history
-      const wrows = (pp.weeks || []).map(w => `<tr><td class="l">${fmtDay(w.entry)} → ${fmtDay(w.exit)}</td><td class="l">${esc(w.action)}</td><td class="l">${w.results.map(r => `${esc(r.sym)} <span class="${cls(r.ret)}">${pct(r.ret)}</span>`).join(' · ') || '—'}</td><td class="${cls(w.ret)}">${pct(w.ret)}</td><td class="${cls(w.mkt)}">${w.mkt == null ? '—' : pct(w.mkt)}</td></tr>`).join('');
-      const st = pp.stats;
-      const histHtml = `<section class="card-section"><div class="card-head"><h2>Week by week</h2><span class="muted small">real opening prices, real charges</span></div>` +
-        (wrows ? `<div class="tw"><table class="t"><tr><th class="l">Week</th><th class="l">What it did</th><th class="l">Stock results</th><th>Your account</th><th>Market</th></tr>${wrows}</table></div>` +
-          (st ? `<p class="small muted" style="margin-top:8px">${st.weeks} week${st.weeks === 1 ? '' : 's'}: average ${pct(st.avgWeekPct)} a week vs market ${pct(st.market?.avgWeekPct)}; ${st.upWeeksPct}% of weeks up.${st.weeks < 26 ? ' Fewer than 26 weeks is too short to judge; luck dominates.' : ''}</p>` : '') : '<p class="muted small">No finished week yet. The first result appears one week after the first trade.</p>') + '</section>';
+      const wrows = (pp.weeks || []).slice().reverse().map(w => `<tr><td class="l">${fmtShort(w.entry)} → ${fmtShort(w.exit)}</td><td class="l">${esc(w.action)}</td><td class="l small">${w.results.map(r => `${esc(r.sym)} <span class="${cls(r.ret)}">${signedPct(r.ret, 1)}</span>`).join(' · ') || '—'}</td><td class="${cls(w.ret)}">${signedPct(w.ret)}</td><td class="${cls(w.mkt)} muted">${w.mkt == null ? '—' : signedPct(w.mkt)}</td></tr>`).join('');
+      const history = wrows
+        ? `<div class="tw tall"><table class="t"><tr><th class="l">Week</th><th class="l">What it did</th><th class="l">Stocks</th><th>Account</th><th>Market</th></tr>${wrows}</table></div>` +
+          (st ? `<p class="small muted" style="margin:8px 0 0">${st.weeks} week${st.weeks === 1 ? '' : 's'}: average ${signedPct(st.avgWeekPct)} a week vs market ${signedPct(st.market?.avgWeekPct)}; ${st.upWeeksPct}% of weeks up.${st.weeks < 26 ? ' Fewer than 26 weeks is too short to judge.' : ''}</p>` : '')
+        : '<p class="muted small" style="margin:0">No finished week yet. The first result appears one week after the first trade.</p>';
 
-      body.innerHTML =
-        `<section class="card-section"><div class="card-head"><h2>This week's plan for this account</h2><span class="muted small">decided by the agents' combined opinion</span></div>${planHtml}` +
-        `<div class="row" style="margin-top:8px"><button id="ppToReal" class="btn-ui" type="button">Use this account's cash &amp; holdings in the Real tab</button></div></section>` +
-        holdHtml +
-        (pp.weeksTraded ? `<section class="card-section"><div class="card-head"><h2>Account value over time</h2></div><div class="chart" id="ppChart"></div></section>` : '') +
-        histHtml;
-      if (pp.weeksTraded) lineChart($('ppChart'), pp.curve.map(c => ({ d: c.d, v: c.v })), [{ key: 'v', label: 'You', color: 'var(--c1)' }], { h: 220, fmt: v => inr(v), refLine: pp.startCash });
+      el.innerHTML = head(chip) + `<div class="pcol-body">` +
+        hero(val, pnl, 100 * pnl / pp.startCash, pp.createdDay) +
+        `<div class="mini">${stat('Weeks traded', pp.weeksTraded)}${stat('Up weeks', st ? st.upWeeksPct + '%' : '—')}${stat('Avg week', st ? signedPct(st.avgWeekPct) : '—', st ? cls(st.avgWeekPct) : '')}${stat('Cash', inr(pp.cash))}</div>` +
+        `<div>${sectionH('Now')}${now}</div>` +
+        `<div>${sectionH('Account value', `started with ${inr(pp.startCash)}`)}<div class="chart" id="ppChart"></div></div>` +
+        `<div>${sectionH('Holds', `cash ${inr(pp.cash)}`)}${holdings}</div>` +
+        `<div>${sectionH('Past weeks', 'newest first')}${history}</div>` +
+        `<details class="how"><summary>Settings</summary><div class="pp-start" style="margin-top:8px"><div><label for="ppCash">Restart with (₹)</label><input id="ppCash" class="mw-in" type="number" min="1000" step="1" value="${esc(keepCash ?? pp.startCash)}"></div><button id="ppRestart" class="btn-ui" type="button">Restart</button><button id="ppStop" class="btn-ui" type="button">Delete account</button></div>` +
+        `<p class="small muted">Restarting wipes this account's history; the agents' knowledge is untouched.</p>` +
+        (pp.wallet.warnLow || pp.wallet.warnHigh ? `<div class="mw-warn">The agents trained on wallets of ₹5,000 to ₹20,000. Which stocks rank best still applies; how much to trade versus hold was learned at that size.</div>` : '') +
+        `<div class="row" style="margin-top:8px"><button id="ppToReal" class="btn-ui" type="button">Use this account's cash &amp; holdings in the Real tab</button></div></details></div>`;
+      miniCurve($('ppChart'), (pp.curve || []).map(c => ({ d: c.d, v: c.v })), { color: 'var(--c1)', ref: pp.startCash });
+      $('ppRestart').addEventListener('click', () => {
+        const v = Number($('ppCash').value);
+        if (confirm(`Restart the delivery paper account with ${inr(v)}? Its history will be erased.`)) { store(PK, { v }); paperPost('/api/agent/paper/start', { cash: v }); }
+      });
+      $('ppStop').addEventListener('click', () => { if (confirm('Delete the delivery paper account and its history?')) paperPost('/api/agent/paper/stop'); });
       $('ppToReal').addEventListener('click', () => {
         real.cash = String(Math.floor(pp.cash));
         real.holdings = pp.holdings.filter(h => h.shares > 0).map(h => ({ sym: h.sym, qty: String(h.shares), avg: h.buyPx ? String(h.buyPx) : '' }));
@@ -847,7 +1286,129 @@
         showTab('real');
       });
     }
-    setInterval(() => { if (activeTab === 'paper' && !document.hidden && !document.activeElement?.matches?.('input')) loadPaper(); }, 30000);
+
+    /* ---- intraday column (same day) ---- */
+    function idyStatus(d) {
+      const a = d.account, t = d.today;
+      if (!a) return ['Not started', 'mute'];
+      if (a.pending && a.pending.day === t.day) return t.marketOpen ? ['In a trade', 'ok'] : ['Books tonight', 'ok'];
+      if (a.pending) return ['Books tonight', 'ok'];
+      if (t.decided?.status === 'skipped') return ['Sat out today', 'mute'];
+      if (t.day < a.createdDay) return ['Starts next session', 'mute'];
+      if (!t.marketOpen) return ['Market closed', 'mute'];
+      if (t.minutes < 9 * 60 + 20) return ['Call at 9:20', 'mute'];
+      if (t.minutes <= 10 * 60 + 15) return ['Making the call', 'ok'];
+      return ['No call today', 'mute'];
+    }
+
+    /** The brain's live report card: every stock it predicts each morning, scored on the real NSE prices that evening. */
+    function liveCard(sc) {
+      if (!sc) return '';
+      const rt = sc.retrain;
+      const rtTxt = rt
+        ? `Last weekly retrain: <b>${rt.status === 'promoted' ? 'new brain adopted' : rt.status === 'rejected' ? 'kept the old brain' : 'failed'}</b> (${esc(rt.reason || '')}).`
+        : 'It retrains itself on the newest market days every weekend (it needs at least 3 new trading days first) and only swaps in the new brain if it passes checks.';
+      const model = `<p class="small muted" style="margin:8px 0 0;line-height:1.55">Brain trained up to <b>${sc.model?.trainedTo ? fmtShort(sc.model.trainedTo) : '—'}</b>. ${rtTxt}</p>`;
+      if (!sc.days) {
+        return `<div>${sectionH('Live report card', 'starts with the next morning call')}<p class="small muted" style="margin:0;line-height:1.55">Each morning it stores its prediction for <b>every</b> stock, and each evening it scores them against the real NSE prices. One paper trade a day is too few to judge accuracy; about 150 scored stocks a day is not. ${sc.pendingDays ? `${sc.pendingDays} morning waiting for tonight's file.` : 'The first scores appear after tonight\'s file following the next 9:20 call.'}</p>${model}</div>`;
+      }
+      const fw = sc.flow?.with, fa = sc.flow?.against;
+      const flowTxt = fw && fa && fw.n + fa.n >= 100 ? `<p class="small" style="margin:8px 0 0;line-height:1.55"><b>Does the live order flow help?</b> Calls the funnel backed were right <b>${fw.accPct}%</b> of the time (${fw.n.toLocaleString('en-IN')} scored); calls it opposed were right <b>${fa.accPct}%</b> (${fa.n.toLocaleString('en-IN')}). The veto rule is only worth keeping if the first number is clearly higher.</p>` : `<p class="small muted" style="margin:8px 0 0;line-height:1.55">Each stored call also records what the live order flow said, so after a few weeks this card shows whether calls the flow backed were really more accurate than calls it opposed.</p>`;
+      const edge = sc.accuracyPct == null ? null : sc.accuracyPct - 50;
+      return `<div>${sectionH('Live report card', `${sc.days} day${sc.days === 1 ? '' : 's'} scored since ${fmtShort(sc.firstDay)}`)}` +
+        `<div class="mini">${stat('Live accuracy', sc.accuracyPct == null ? '—' : sc.accuracyPct.toFixed(1) + '%', edge == null ? '' : cls(edge))}${stat('± margin (95%)', sc.marginPct == null ? '—' : '±' + sc.marginPct.toFixed(1))}${stat('Test accuracy', sc.testPct == null ? '—' : sc.testPct + '%')}${stat('Stocks scored', sc.predictions.toLocaleString('en-IN'))}</div>` +
+        `<p style="margin:10px 0 4px;font-weight:700;line-height:1.5">${sc.days < 20 ? 'Too early to judge: ' : ''}Live accuracy is ${esc(sc.verdict)}.</p>` +
+        `<p class="small muted" style="margin:0;line-height:1.55">Accuracy is how often it called the stock's open-to-close direction right, across every stock it scores (50% is a coin flip). Its single favourite each day averaged <b class="${cls(sc.topPickAvgPct)}">${signedPct(sc.topPickAvgPct)}</b> before charges and won ${sc.topPickWinPct ?? '—'}% of days. Daily rank correlation ${sc.avgRankIC ?? '—'}.</p>${flowTxt}${model}</div>`;
+    }
+
+    function intradayColumn() {
+      const el = $('colIdy');
+      const head = chip => `<div class="pcol-head"><div><h2>Intraday</h2><div class="sub">same day · buys near the open, sells by the close</div></div>${chip}</div>`;
+      if (!idy || idy.error) { el.innerHTML = head('') + `<div class="pcol-body"><div class="mw-warn">Could not reach the agent${idy?.error ? ': ' + esc(idy.error) : ''}</div></div>`; return; }
+      const a = idy.account;
+      const [stTxt, stCls] = idyStatus(idy);
+      const keepCash = document.getElementById('ipCash')?.value;
+      const replay = idy.replay;
+
+      // the past: how the brain did in years it had not yet seen
+      let past = '';
+      if (replay) {
+        const yr = replay.years.map(y => `<tr><td class="l">${y.year}</td><td>${y.trades}</td><td>${y.winPct}%</td><td class="${cls(y.avgNetPct)}">${signedPct(y.avgNetPct)}</td></tr>`).join('');
+        const rec = replay.recent.map(r => `<tr><td class="l">${fmtShort(r.day)}</td><td class="l sym">${esc(r.sym)}</td><td class="l">${sideBadge(r.side)}</td><td>${r.shares}</td><td>${px2(r.entry)}</td><td>${px2(r.exit)}</td><td class="${cls(r.net)}">${signedInr(r.net)}</td></tr>`).join('');
+        past = `<div>${sectionH('The past: years the brain had not seen', 'replay · same fill model and charges')}` +
+          `<div class="mini">${stat('Last 12 months', signedInr(replay.end - replay.startCash), cls(replay.end - replay.startCash))}${stat('Trades', replay.trades)}${stat('Won', replay.winPct == null ? '—' : replay.winPct + '%')}${stat('Worst dip', replay.maxDDPct + '%')}</div>` +
+          `<div class="chart" id="idyReplay" style="margin-top:10px"></div>` +
+          `<details class="how"><summary>Year by year (all test years)</summary><div class="tw"><table class="t"><tr><th class="l">Year</th><th>Trades</th><th>Won</th><th>Avg net per trade</th></tr>${yr}</table></div></details>` +
+          `<details class="how"><summary>Last trades in that replay</summary><div class="tw"><table class="t"><tr><th class="l">Day</th><th class="l">Stock</th><th class="l">Side</th><th>Shares</th><th>In</th><th>Out</th><th>Net</th></tr>${rec}</table></div></details>` +
+          `<p class="small muted" style="margin:6px 0 0">Every trade here was picked by a brain trained only on earlier years. Fills are 0.25% worse than the opening price. Today's F&amp;O stock list is used, so stocks that failed are missing.</p></div>`;
+      } else {
+        past = `<div>${sectionH('The past')}<p class="muted small" style="margin:0">Run <code>node scripts/intraday-train.js</code> once to create the past results.</p></div>`;
+      }
+
+      past = liveCard(idy.scorecard) + past;
+      if (!a) {
+        el.innerHTML = head(`<span class="chip ${stCls}">${stTxt}</span>`) + `<div class="pcol-body">` +
+          `<p class="help-text small" style="margin:0">The same-day brain trades pretend money <b>by itself</b> every session. Each morning between 9:20 and 10:15 it makes at most one call from the opening gap. After the close the trade is booked at NSE's real open (made ${idy.slipPct}% worse, like a real fill) and real close, with real same-day charges. You never have to press anything.</p>` +
+          startBox('ipCash', 'Paper money (₹)', keepCash ?? (recall(PKI).v || (Number(real.cash) > 0 ? Math.floor(real.cash) : 3600)), 'ipStart', 'Start intraday account') + past + `</div>`;
+        $('ipStart').addEventListener('click', () => { const v = Number($('ipCash').value); store(PKI, { v }); paperPost('/api/agent/paper-intraday/start', { cash: v }); });
+        if (replay) miniCurve($('idyReplay'), replay.curve, { color: 'var(--c2)', ref: replay.startCash, h: 170 });
+        return;
+      }
+
+      // now
+      let now;
+      const p = a.pending;
+      if (p) {
+        const live = p.livePx != null;
+        now = `<div class="nowcard"><div class="ord-head">${sideBadge(p.side)}<span class="ord-sym">${esc(p.sym)}</span><span class="ord-big">${p.shares} share${p.shares === 1 ? '' : 's'} ≈ ${inr(p.shares * p.px)}</span></div>` +
+          `<div class="lv"><div><div class="k">Called at</div><div class="v">${px2(p.px)}</div><div class="small muted">opening gap ${p.gapPct == null ? '—' : signedPct(p.gapPct, 1)}</div></div>` +
+          `<div><div class="k">Brain expects</div><div class="v pos">+${Math.abs(p.predPct).toFixed(2)}% by the close</div><div class="small muted">${p.side === 'BUY' ? 'price up' : 'price down (short)'}</div></div>` +
+          `<div><div class="k">${live ? 'Now (live)' : 'Now'}</div><div class="v">${live ? px2(p.livePx) : '—'}</div>${!live ? '<div class="small muted">no live price yet</div>' : ''}${p.markPct != null ? `<div class="small ${cls(p.markPct)}">${signedPct(p.markPct)} ≈ ${signedInr(p.markRs)} before charges</div>` : ''}</div></div>` +
+          `<p class="small muted" style="margin:8px 0 0">Booked automatically once tonight's NSE file arrives: real open, real close, real charges.</p></div>`;
+      } else if (idy.today.decided?.status === 'skipped') {
+        now = `<div class="nowcard idle"><div class="nc-t">Sat out today</div><div class="small muted">${esc(idy.today.decided.note || '')}</div></div>`;
+      } else {
+        const t = idy.today;
+        const txt = t.day < a.createdDay ? 'The account starts with the next session.' : !t.marketOpen ? 'The next call is made at 9:20 am on the next trading day.' : t.minutes < 560 ? 'The call is made at 9:20 am, once the opening gap is visible.' : t.minutes <= 615 ? 'Making today\'s call now…' : 'No call was made today.';
+        now = `<div class="nowcard idle"><div class="nc-t">Waiting</div><div class="small muted">${txt}</div></div>`;
+      }
+
+      // day log: every session, trades and sat-out days
+      const byDay = new Map(a.recent.map(t => [t.day, t]));
+      const logRows = a.log.map(d => {
+        const t = byDay.get(d.day);
+        if (d.status === 'traded' && t) return `<tr><td class="l">${fmtShort(d.day)}</td><td class="l sym">${esc(t.sym)}</td><td class="l">${sideBadge(t.side)}</td><td>${t.shares}</td><td>${px2(t.entry)}</td><td>${px2(t.exit)}</td><td class="${cls(t.net)}">${signedInr(t.net)} <span class="small">${signedPct(t.retPct, 1)}</span></td></tr>`;
+        if (d.status === 'pending') return `<tr><td class="l">${fmtShort(d.day)}</td><td class="l sym">${esc(d.sym)}</td><td class="l">${sideBadge(d.side)}</td><td colspan="4" class="l muted">in a trade, books tonight</td></tr>`;
+        return `<tr class="dim"><td class="l">${fmtShort(d.day)}</td><td colspan="6" class="l muted">sat out · ${esc(d.note || 'no call')}</td></tr>`;
+      }).join('');
+      const logHtml = logRows
+        ? `<div class="tw tall"><table class="t"><tr><th class="l">Day</th><th class="l">Stock</th><th class="l">Side</th><th>Shares</th><th>In</th><th>Out</th><th>Net</th></tr>${logRows}</table></div>`
+        : '<p class="muted small" style="margin:0">No session yet. The first call comes at 9:20 am on the next trading day.</p>';
+
+      el.innerHTML = head(`<span class="chip ${stCls}">${stTxt}</span>`) + `<div class="pcol-body">` +
+        hero(a.cash, a.pnl, a.pnlPct, a.createdDay) +
+        `<div class="mini">${stat('Trades', a.trades)}${stat('Won', a.winPct == null ? '—' : a.winPct + '%')}${stat('Avg per trade', a.avgNet == null ? '—' : signedInr(a.avgNet), a.avgNet == null ? '' : cls(a.avgNet))}${stat('Sat out', a.skippedDays + ' day' + (a.skippedDays === 1 ? '' : 's'))}</div>` +
+        `<div>${sectionH('Now')}${now}</div>` +
+        `<div>${sectionH('Account value', `started with ${inr(a.startCash)}`)}<div class="chart" id="idyChart"></div></div>` +
+        `<div>${sectionH('Every session', 'newest first · fill ' + idy.slipPct + '% worse than the open')}${logHtml}</div>` +
+        past +
+        `<details class="how"><summary>Settings</summary><div class="pp-start" style="margin-top:8px"><div><label for="ipCash">Restart with (₹)</label><input id="ipCash" class="mw-in" type="number" min="1000" step="1" value="${esc(keepCash ?? a.startCash)}"></div><button id="ipRestart" class="btn-ui" type="button">Restart</button><button id="ipStop" class="btn-ui" type="button">Delete account</button></div><p class="small muted">Restarting wipes this account's history.</p></details></div>`;
+      miniCurve($('idyChart'), a.curve, { color: 'var(--c2)', ref: a.startCash });
+      if (replay) miniCurve($('idyReplay'), replay.curve, { color: 'var(--c2)', ref: replay.startCash, h: 170 });
+      $('ipRestart').addEventListener('click', () => {
+        const v = Number($('ipCash').value);
+        if (confirm(`Restart the intraday paper account with ${inr(v)}? Its history will be erased.`)) { store(PKI, { v }); paperPost('/api/agent/paper-intraday/start', { cash: v }); }
+      });
+      $('ipStop').addEventListener('click', () => { if (confirm('Delete the intraday paper account and its history?')) paperPost('/api/agent/paper-intraday/stop'); });
+    }
+
+    function paperRender() {
+      if (document.activeElement?.matches?.('#tab-paper input')) return; // never rebuild under someone typing
+      deliveryColumn();
+      intradayColumn();
+    }
+    setInterval(() => { if (activeTab === 'paper' && !document.hidden) loadPaper(); }, 30000);
+    let prz; window.addEventListener('resize', () => { clearTimeout(prz); prz = setTimeout(() => { if (activeTab === 'paper') paperRender(); }, 250); });
 
     async function load() {
       try {

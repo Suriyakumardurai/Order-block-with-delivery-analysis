@@ -16,7 +16,9 @@ const { intradayRoundTripPct } = require('../src/agent/tactical-costs');
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? Number(args[i + 1]) : d; };
-const dataDir = args.find(a => !a.startsWith('--') && !/^\d+$/.test(a)) || path.join(__dirname, '..', 'data');
+const outAt = args.indexOf('--out');
+const OUT = outAt >= 0 ? args[outAt + 1] : null; // optional: write the results here instead of data/agent (used by the weekly retrain)
+const dataDir = args.find((a, i) => !a.startsWith('--') && !/^\d+$/.test(a) && i !== outAt + 1) || path.join(__dirname, '..', 'data');
 const WALLET = opt('wallet', 3600);
 const FIRST = opt('first', 2014);
 const COST = intradayRoundTripPct(WALLET); // fraction
@@ -70,6 +72,7 @@ function spearman(a, b) {
 
 const results = [];
 const allTrades = SLIPS.map(() => []);
+const tradeLog = []; // every out-of-sample trade, for the Paper tab's "past" view
 for (let Y = FIRST; Y <= lastYear; Y++) {
   const tY = yearStart(Y), tV = yearStart(Y - 1), tEnd = Y === lastYear ? data.D : yearStart(Y + 1);
   // 1) choose the threshold with a brain that has never seen year Y-1
@@ -108,6 +111,7 @@ for (let Y = FIRST; Y <= lastYear; Y++) {
   }
   const picks = dailyPicks(ta, tb, pred, WALLET);
   const traded = picks.filter(p => Math.abs(p.p) >= theta);
+  for (const p of traded) tradeLog.push({ day: data.days[p.t], sym: data.syms[data.k[p.q]], side: p.side > 0 ? 'BUY' : 'SELL', pred: +p.p.toFixed(2), open: data.open[p.q], close: data.close[p.q] });
   const row = { year: Y, theta: Number.isFinite(theta) ? theta : null, days: picks.length, trades: traded.length, dirAcc: +(100 * right / tot).toFixed(2), bigAcc: big ? +(100 * bigRight / big).toFixed(2) : null, ic: +(ics.reduce((s, v) => s + v, 0) / ics.length).toFixed(4), win: {}, net: {} };
   SLIPS.forEach((sl, si) => {
     const nets = traded.map(p => p.side * p.y - sl - COST);
@@ -146,8 +150,9 @@ const out = {
   accuracy: { directionPct: +acc.toFixed(2), rankIC: +ic.toFixed(4) },
   live: { theta: Number.isFinite(thetaNow) ? thetaNow : null },
 };
-const dir = path.join(dataDir, 'agent');
+const dir = OUT || path.join(dataDir, 'agent');
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, 'intraday-evidence.json'), JSON.stringify(out, null, 2));
+fs.writeFileSync(path.join(dir, 'intraday-trades.json'), JSON.stringify({ wallet: WALLET, costPct: out.costPct, trades: tradeLog }));
 fs.writeFileSync(path.join(dir, 'intraday-model.json'), JSON.stringify({ names: NAMES, mean: Array.from(final.mean), std: Array.from(final.std), net: final.net.toJSON(), theta: out.live.theta, trainedTo: data.days[data.D - 1] }));
 console.log(`\nlive threshold for today's brain: ${out.live.theta ?? 'none (no threshold made money on last year)'}\nsaved intraday-evidence.json and intraday-model.json (${((Date.now() - t0) / 60000).toFixed(1)} min)`);

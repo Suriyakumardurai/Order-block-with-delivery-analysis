@@ -208,6 +208,7 @@ function rangeOf(data, t0, t1) {
 
 /** Trains a fresh brain on samples [a, b). Returns { net, mean, std }. */
 function fit(data, a, b, o = {}) {
+  const nf = data.NF || NF;
   const { epochs = 3, cap = 250000, seed = 1, batch = 512, lr = 1e-3 } = o;
   const rnd = makeRng(seed);
   let idx = Array.from({ length: b - a }, (_, i) => a + i);
@@ -216,12 +217,12 @@ function fit(data, a, b, o = {}) {
     idx = idx.slice(0, cap);
   }
   const n = idx.length;
-  const mean = new Float64Array(NF), std = new Float64Array(NF);
-  for (const i of idx) for (let f = 0; f < NF; f++) mean[f] += data.X[i * NF + f] / n;
-  for (const i of idx) for (let f = 0; f < NF; f++) std[f] += (data.X[i * NF + f] - mean[f]) ** 2 / n;
-  for (let f = 0; f < NF; f++) std[f] = Math.sqrt(std[f]) || 1;
-  const net = new MLP([NF, 48, 24, 1], { seed, lr, weightDecay: 1e-3, clip: 3 });
-  const xb = new Float64Array(batch * NF);
+  const mean = new Float64Array(nf), std = new Float64Array(nf);
+  for (const i of idx) for (let f = 0; f < nf; f++) mean[f] += data.X[i * nf + f] / n;
+  for (const i of idx) for (let f = 0; f < nf; f++) std[f] += (data.X[i * nf + f] - mean[f]) ** 2 / n;
+  for (let f = 0; f < nf; f++) std[f] = Math.sqrt(std[f]) || 1;
+  const net = new MLP([nf, 48, 24, 1], { seed, lr, weightDecay: 1e-3, clip: 3 });
+  const xb = new Float64Array(batch * nf);
   const delta = 1.5; // Huber knee in percent: one wild +/-10% day cannot dominate
   for (let ep = 0; ep < epochs; ep++) {
     for (let i = n - 1; i > 0; i--) { const j = rnd.int(i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; }
@@ -229,7 +230,7 @@ function fit(data, a, b, o = {}) {
     for (let s = 0; s + batch <= n; s += batch) {
       for (let r = 0; r < batch; r++) {
         const i = idx[s + r];
-        for (let f = 0; f < NF; f++) xb[r * NF + f] = clip((data.X[i * NF + f] - mean[f]) / std[f], -5, 5);
+        for (let f = 0; f < nf; f++) xb[r * nf + f] = clip((data.X[i * nf + f] - mean[f]) / std[f], -5, 5);
       }
       const { out, acts } = net.forward(xb, batch);
       const d = new Float64Array(batch);
@@ -245,9 +246,10 @@ function fit(data, a, b, o = {}) {
 
 /** Predicted open->close return (percent) for samples [a, b). */
 function predict(model, data, a, b) {
+  const nf = data.NF || NF;
   const n = b - a;
-  const x = new Float64Array(n * NF);
-  for (let r = 0; r < n; r++) for (let f = 0; f < NF; f++) x[r * NF + f] = clip((data.X[(a + r) * NF + f] - model.mean[f]) / model.std[f], -5, 5);
+  const x = new Float64Array(n * nf);
+  for (let r = 0; r < n; r++) for (let f = 0; f < nf; f++) x[r * nf + f] = clip((data.X[(a + r) * nf + f] - model.mean[f]) / model.std[f], -5, 5);
   return Float64Array.from(model.net.predict(x, n));
 }
 

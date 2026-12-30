@@ -544,6 +544,45 @@ function createDashboardServer(appController) {
     const w = Number(req.query.wallet);
     res.json(await appController.getIntradayCalls(w > 0 && w <= 1e8 ? w : 3600));
   });
+  // Intraday PAPER account: the same-day brain trades practice money by itself, every session
+  app.get('/api/agent/minute', (_req, res) => {
+    if (!appController.getMinute) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(appController.getMinute());
+  });
+  app.get('/api/agent/paper-intraday', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getPaperIntraday) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(await appController.getPaperIntraday());
+  });
+  app.post('/api/agent/paper-intraday/start', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const cash = Number(req.body?.cash);
+    if (!Number.isFinite(cash) || cash < 1000 || cash > 1e8) return res.status(400).json({ ok: false, error: 'paper money must be between ₹1,000 and ₹10,00,00,000' });
+    res.json(appController.paperIntradayStart(cash));
+  });
+  app.post('/api/agent/paper-intraday/stop', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(appController.paperIntradayStop());
+  });
+  // The user's trading journal: what they bought and sold on the assistant's advice (never places an order)
+  app.get('/api/agent/journal', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getJournal) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(await appController.getJournal());
+  });
+  for (const [route, fn] of [['buy', 'journalBuy'], ['close', 'journalClose'], ['skip', 'journalSkip']]) {
+    app.post(`/api/agent/journal/${route}`, (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      if (!appController[fn]) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+      const out = appController[fn](req.body || {});
+      res.status(out.ok ? 200 : 400).json(out);
+    });
+  }
+  app.post('/api/agent/journal/remove', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.journalRemove) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(appController.journalRemove(req.body?.id));
+  });
   // Paper account: the agents' knowledge with the user's paper money (own file, never trained on)
   app.get('/api/agent/paper', async (_req, res) => {
     res.set('Cache-Control', 'no-store');

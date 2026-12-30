@@ -2,6 +2,14 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { Worker } = require('node:worker_threads');
+const J = require('../agent/journal');
+const LS = require('../agent/live-scorecard');
+const G = require('../agent/flow-gate');
+const MD = require('../agent/minute-data');
+const MM = require('../agent/minute-model');
+const { promote: promoteRetrain } = require('../agent/retrain');
+const { create: createIdy, recordDecision, settle, expire, summarize: summarizeIdy, replay: replayIdy, dayEntry, SLIP: IDY_SLIP } = require('../agent/paper-intraday');
 const { execFile } = require('node:child_process');
 const { loadDotEnv, saveDotEnvKeyValues } = require('../config/env');
 const { loadDefaultConfig } = require('../config/defaults');
@@ -1150,6 +1158,7 @@ class TredyeFlowService {
       this.delivery?.tick(this.now());
       this.scorecard?.tick(this.now());
       this.agent?.tick(this.now());
+      this.paperIntradayTick();
       const mkt = getMarketStatus();
       if (mkt.open || this.shouldPollAlways()) {
         await this.runPollCycle();
@@ -1720,6 +1729,7 @@ class TredyeFlowService {
     this.delivery?.tick(this.now());
     this.scorecard?.tick(this.now());
     this.agent?.tick(this.now());
+    this.paperIntradayTick();
   }
 
   /**
@@ -1813,6 +1823,564 @@ class TredyeFlowService {
 
   paperStop() {
     return this.agent.paperStop();
+  }
+
+  /**
+   * The user's own wallet for the Real tab (cash, holdings, typed prices), kept on the server so it
+   * survives a new login, another browser or a cleared cache. The browser keeps a copy too and the
+   * newer one wins (see agent.html). Read-only data: nothing here places an order.
+   */
+  accountFile() {
+    return path.join(path.dirname(this.livePathsDir), 'agent', 'real-account.json');
+  }
+
+  getAgentAccount() {
+    try {
+      const j = JSON.parse(fs.readFileSync(this.accountFile(), 'utf8'));
+      return { ok: true, account: j && typeof j === 'object' ? j : null };
+    } catch {
+      return { ok: true, account: null };
+    }
+  }
+
+  saveAgentAccount(acc) {
+    const clean = {
+      cash: acc.cash === '' || acc.cash == null ? '' : String(acc.cash).slice(0, 14),
+      holdings: (Array.isArray(acc.holdings) ? acc.holdings : []).slice(0, 50).map(h => ({
+        sym: String(h?.sym || '').toUpperCase().replace(/[^A-Z0-9&\-]/g, '').slice(0, 20),
+        qty: String(h?.qty ?? '').slice(0, 10),
+        avg: String(h?.avg ?? '').slice(0, 12),
+      })),
+      prices: {},
+      savedAt: Number.isFinite(Number(acc.savedAt)) ? Number(acc.savedAt) : Date.now(),
+    };
+    for (const [k, v] of Object.entries(acc.prices && typeof acc.prices === 'object' ? acc.prices : {}).slice(0, 60)) {
+      if (v && Number(v.px) > 0 && /^[A-Z0-9&\-]{1,20}$/.test(k)) clean.prices[k] = { px: Number(v.px), at: Number(v.at) || Date.now() };
+    }
+    const f = this.accountFile();
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    const tmp = `${f}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(clean));
+    fs.renameSync(tmp, f);
+    return { ok: true, account: clean };
+  }
+
+  /**
+   * Same-day / 1-3 day ("tactical") trades. The agent only recommends one when the stored walk-forward
+   * evidence (scripts/tactical-eval.js, daily NSE files, real charges) shows a positive net result for
+   * the way the user can actually trade it: one trade a day, whole wallet, a 0.25 % worse fill than
+   * the opening print. When it does not, the answer is "no tactical trade" and the reasons.
+   */
+  getTactical() {
+    let ev = null;
+    try {
+      ev = JSON.parse(fs.readFileSync(path.join(path.dirname(this.livePathsDir), 'agent', 'tactical-evidence.json'), 'utf8'));
+    } catch {
+      return { ok: true, allowed: false, reason: 'No evidence file yet: run `node scripts/tactical-eval.js` to test the same-day rules.', evidence: null };
+    }
+    const real = (ev.sim || []).find(x => x.stopPct === 0 && x.slip === 0.0025);
+    const allowed = Boolean(real && real.avgNet > 0 && real.end > real.wallet && real.maxDD <= 40);
+    const reason = allowed
+      ? 'The same-day gap-down rule passed the realistic test.'
+      : real
+        ? `Same-day gap-down rule, one trade a day with a slightly worse fill than the opening price: ${real.n} test trades, average ${real.avgNet < 0 ? 'loss' : 'gain'} of ₹${Math.abs(real.avgNet).toFixed(1)} per trade, ₹${real.wallet} became ₹${Math.round(real.end)}, worst drawdown ${real.maxDD}%. The 1-3 day delivery rules lose to the ₹21.83 depository fee and STT on every sell. So the agent will not suggest a same-day or few-day trade.`
+        : 'The evidence file has no realistic-fill result.';
+    return { ok: true, allowed, reason, evidence: ev };
+  }
+
+  /**
+   * The same-day brain's calls for today (open -> close), with the walk-forward evidence next to them.
+   * Calls are produced only while the market is open and the brokers' prices are live; the price now
+   * stands in for the opening price. Nothing here places an order.
+   */
+  async getIntradayCalls(wallet = 3600) {
+    const dataDir = path.dirname(this.livePathsDir);
+    let ev = null;
+    let model = null;
+    try {
+      ev = JSON.parse(fs.readFileSync(path.join(dataDir, 'agent', 'intraday-evidence.json'), 'utf8'));
+      model = JSON.parse(fs.readFileSync(path.join(dataDir, 'agent', 'intraday-model.json'), 'utf8'));
+    } catch {
+      return { ok: true, evidence: null, calls: [], note: 'The same-day brain has not been trained yet: run `node scripts/intraday-train.js`.' };
+    }
+    const at = (sl) => (ev.summary || []).find(x => x.slip === sl);
+    const real = at(0.0025);
+    const harsh = at(0.005);
+    const tradeAllowed = Boolean(real && real.avgNetPct > 0.2 && real.winPct >= 50 && real.maxDDPct <= 40 && harsh && harsh.avgNetPct > 0);
+    const status = tradeAllowed ? 'ok' : real && real.avgNetPct > 0 ? 'marginal' : 'no-edge';
+    const ms = getMarketStatus(new Date(this.now()));
+    const jr = this.loadJournal();
+    const base = { ok: true, status, tradeAllowed, evidence: ev, theta: model.theta, trainedTo: model.trainedTo, marketOpen: Boolean(ms.open), minutes: this.istMinutes(), pad: J.learnedPad(jr), calibration: this.intradayCalibration(jr), morning: this.morningCalls(istDay(this.now())) };
+    const today = istDay(this.now());
+    if (!ms.open) return { ...base, calls: [], note: 'Calls appear while the market is open (9:15 am to 3:30 pm IST), using live prices.' };
+    if (!this.isLiveSourceMode() || !this.state.stocksBySymbol.size) return { ...base, calls: [], note: 'No live price feed is connected, so there are no calls.' };
+    if (model.trainedTo >= today) return { ...base, calls: [], note: 'The latest data file is already in, so the brain has nothing left to predict today.' };
+    const c = this._idCalls;
+    if (c && Date.now() - c.at < 90000 && c.wallet === wallet) return { ...base, ...c.out };
+    const opens = {};
+    for (const [sym, st] of this.state.stocksBySymbol) if (st?.ltp > 0) opens[sym] = st.ltp;
+    const out = await new Promise(resolve => {
+      const w = new Worker(path.join(__dirname, '..', 'agent', 'intraday-worker.js'), { workerData: { dataDir, model, day: today, opens, wallet } });
+      w.once('message', m => resolve(m));
+      w.once('error', e => resolve({ ok: false, error: e.message }));
+    });
+    if (!out.ok) return { ...base, calls: [], note: `Could not compute: ${out.error}` };
+    // add the live order-flow read of the funnel: a call it opposes is vetoed
+    const flowMap = this.state.flowBySymbol || {};
+    const all = G.annotate(out.calls, flowMap);
+    const calls = all.slice(0, 8).map(x => ({ ...x, aboveThreshold: Math.abs(x.predPct) >= (model.theta ?? Infinity) }));
+    const res = { calls, marketFlow: G.marketFlow(flowMap), at: Date.now(), note: model.theta == null ? 'The brain found no threshold that made money last year, so nothing clears its bar.' : '' };
+    this._idCalls = { at: Date.now(), wallet, out: res };
+    if (wallet >= 1e8) this._idAllCalls = { day: today, calls: all };
+    return { ...base, ...res };
+  }
+
+  // ---------------------------------------------------------------- live report card + weekly retraining of the same-day brain
+  agentFile(name) {
+    return path.join(path.dirname(this.livePathsDir), 'agent', name);
+  }
+
+  readAgentJson(name) {
+    try {
+      return JSON.parse(fs.readFileSync(this.agentFile(name), 'utf8'));
+    } catch {
+      return null;
+    }
+  }
+
+  writeAgentJson(name, obj) {
+    const f = this.agentFile(name);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(`${f}.tmp`, JSON.stringify(obj));
+    fs.renameSync(`${f}.tmp`, f);
+  }
+
+  // ---------------------------------------------------------------- minute brain (records every poll, learns every evening)
+  minuteDir() {
+    return path.join(path.dirname(this.livePathsDir), 'minute');
+  }
+
+  /** Stores every poll of the session for every stock, with the funnel's read. Cheap: one JSON line a minute. */
+  minuteRecordTick() {
+    try {
+      const now = this.now();
+      if (!getMarketStatus(new Date(now)).open || !this.state.stocksBySymbol.size || !this.isLiveSourceMode()) return;
+      const mins = this.istMinutes(now);
+      if (mins < 9 * 60 + 15 || mins > 15 * 60 + 30) return;
+      const poll = this.state.pollCount || 0;
+      if (this._minPoll === poll) return; // one line per poll, never twice
+      const day = istDay(now);
+      if (this._minDay !== day) {
+        this._minDay = day;
+        this._minSnaps = MD.loadDay(this.minuteDir(), day); // survive an app restart mid-session
+        MD.compact(this.minuteDir(), day);
+      }
+      const snap = MD.snapshot(this.state.stocksBySymbol.values(), this.state.flowBySymbol, now);
+      if (snap.r.length < 20) return;
+      MD.append(this.minuteDir(), day, snap);
+      this._minSnaps.push(snap);
+      this._minPoll = poll;
+      this._minAt = now;
+    } catch (e) {
+      console.warn(`minute record failed: ${e.message}`);
+    }
+  }
+
+  /** After the close, once per recorded day: score the running brain on the day it just lived, then retrain. */
+  minuteTrainTick() {
+    if (this._minTraining) return;
+    const now = this.now();
+    if (getMarketStatus(new Date(now)).open || this.istMinutes(now) < 15 * 60 + 45) return;
+    const today = istDay(now);
+    const days = MD.listDays(this.minuteDir());
+    if (!days.includes(today)) return;
+    const ev = this.readAgentJson('minute-evidence.json');
+    if (ev?.trainedOnDay === today) return;
+    this._minTraining = true;
+    const w = new Worker(path.join(__dirname, '..', 'agent', 'minute-worker.js'), { workerData: { dataDir: path.dirname(this.livePathsDir), today } });
+    const fin = m => {
+      this._minTraining = false;
+      this._minCalls = null;
+      if (m && m.ok === false) console.warn(`minute training failed: ${m.error}`);
+    };
+    w.once('message', fin);
+    w.once('error', e => fin({ ok: false, error: e.message }));
+  }
+
+  /** Every stock's current minute-brain call (strongest first, with its features), cached per snapshot. Reads the newest saved brain. */
+  minuteCalls(now) {
+    const snaps = this._minDay === istDay(now) ? this._minSnaps || [] : [];
+    const mins = this.istMinutes(now);
+    if (snaps.length < 20 || !getMarketStatus(new Date(now)).open || mins < 570 || mins > 870) return [];
+    const mf = this.agentFile('minute-model.json');
+    let mt = 0;
+    try { mt = fs.statSync(mf).mtimeMs; } catch { return []; }
+    if (!this._minCalls || this._minCalls.n !== snaps.length || this._minCalls.mt !== mt) {
+      const mj = this.readAgentJson('minute-model.json');
+      if (!mj) return [];
+      const all = MM.predictNow(MM.loadModel(mj), snaps).slice(0, 60);
+      this._minCalls = { n: snaps.length, mt, out: all.map(c => ({ ...c, aboveThreshold: mj.theta != null && Math.abs(c.predPct) >= mj.theta, vetoed: G.relation(c.side, c.funnel) === 'against' })) };
+    }
+    return this._minCalls.out;
+  }
+
+  /** The brain's own paper trades and the user's real trades become training examples (weighted up at the evening retrain). */
+  addExperience(item) {
+    const e = this.readAgentJson('minute-experience.json') || { items: [], seen: [] };
+    if (e.items.some(i => i.id === item.id)) return;
+    e.items.push(item);
+    e.items = e.items.slice(-2000);
+    this.writeAgentJson('minute-experience.json', e);
+  }
+
+  /** What the Real tab shows: collecting / practice / trusted, evidence, and (when a brain exists) live calls for every stock. */
+  getMinute() {
+    const now = this.now();
+    const days = MD.listDays(this.minuteDir());
+    const ev = this.readAgentJson('minute-evidence.json');
+    const modelJson = this.readAgentJson('minute-model.json');
+    const live = this.readAgentJson('minute-live.json');
+    const snaps = this._minDay === istDay(now) ? this._minSnaps || [] : [];
+    const calls = this.minuteCalls(now).slice(0, 8).map(({ x, ...c }) => c);
+    const trusted = Boolean(ev?.trusted);
+    const lv = (live?.days || []).slice(-30);
+    const acc = lv.filter(d => d.accPct != null);
+    return {
+      ok: true, phase: !modelJson ? 'collecting' : trusted ? 'trusted' : 'practice',
+      minDays: MM.MIN_DAYS_TO_TRUST, daysRecorded: days.length, daysUsable: ev?.daysUsable ?? null,
+      today: { snapshots: snaps.length, recording: this._minDay === istDay(now) && snaps.length > 0 },
+      evidence: ev || null, calls, theta: modelJson?.theta ?? null,
+      liveScore: { days: lv.length, accPct: acc.length ? +(acc.reduce((s, d) => s + d.accPct, 0) / acc.length).toFixed(1) : null, trades: lv.filter(d => d.trade).length, avgNet: lv.filter(d => d.trade).length ? +(lv.filter(d => d.trade).reduce((s, d) => s + d.trade.net, 0) / lv.filter(d => d.trade).length).toFixed(2) : null },
+    };
+  }
+
+  /** This morning's recorded calls (strongest first) with how they are doing now, for the Real tab after the window closes. */
+  morningCalls(today) {
+    const st = this.readAgentJson('intraday-live.json');
+    const d = st?.days?.find(x => x.day === today);
+    if (!d) return null;
+    const calls = [...d.preds].sort((a, b) => Math.abs(b[2]) - Math.abs(a[2])).slice(0, 6).map(([sym, px, pred, fl]) => {
+      const ltp = this.state.stocksBySymbol.get(sym)?.ltp || null;
+      const side = pred >= 0 ? 'BUY' : 'SELL';
+      return { sym, side, px, predPct: pred, flowRelation: G.relation(side, fl), now: ltp, movePct: ltp > 0 ? +((side === 'BUY' ? 1 : -1) * (ltp / px - 1) * 100).toFixed(2) : null };
+    });
+    return { day: d.day, calls };
+  }
+
+  /**
+   * Every morning (9:20 to 10:15 IST) stores the brain's prediction for EVERY stock, every evening scores
+   * them against the real NSE open and close. Needs no paper account: it runs whenever the app runs.
+   */
+  async liveScorecardTick() {
+    if (this._scBusy) return;
+    this._scBusy = true;
+    try {
+      const st = this.readAgentJson('intraday-live.json') || LS.empty();
+      const now = this.now();
+      const today = istDay(now);
+      let changed = LS.settle(st, (d, s) => this.bhavRow(d, s), today) > 0;
+      const mins = this.istMinutes(now);
+      if (getMarketStatus(new Date(now)).open && mins >= 9 * 60 + 20 && mins <= 10 * 60 + 15 && !st.days.some(d => d.day === today)) {
+        await this.getIntradayCalls(1e9); // no wallet limit: the report card judges every stock
+        const all = this._idAllCalls;
+        if (all && all.day === today) changed = LS.record(st, today, all.calls, now) || changed;
+      }
+      if (changed) this.writeAgentJson('intraday-live.json', st);
+    } catch (e) {
+      console.warn(`live scorecard tick failed: ${e.message}`);
+    } finally {
+      this._scBusy = false;
+    }
+  }
+
+  getLiveScorecard() {
+    const st = this.readAgentJson('intraday-live.json') || LS.empty();
+    const ev = this.readAgentJson('intraday-evidence.json');
+    const model = this.readAgentJson('intraday-model.json');
+    return { ...LS.summarize(st, ev?.accuracy?.directionPct ?? null), model: { trainedTo: model?.trainedTo || null }, retrain: this.readAgentJson('retrain.json') };
+  }
+
+  /**
+   * Once a week (weekends, market closed) retrains the same-day brain on every NSE day now on disk, in a
+   * separate low-priority process, and swaps the new brain in only if it passes sanity checks. The old
+   * brain is kept as *.prev.json. Skips when fewer than 3 new trading days have arrived.
+   */
+  async retrainTick() {
+    if (this._retraining) return;
+    const now = this.now();
+    if (getMarketStatus(new Date(now)).open) return;
+    const dow = new Date(now + 5.5 * 3600e3).getUTCDay();
+    if (dow !== 6 && dow !== 0) return;
+    const last = this.readAgentJson('retrain.json');
+    if (last?.at && now - last.at < 5 * 86400e3) return;
+    const model = this.readAgentJson('intraday-model.json');
+    if (!model) return;
+    const dataDir = path.dirname(this.livePathsDir);
+    let newDays = 0;
+    try {
+      newDays = fs.readdirSync(path.join(dataDir, 'nse', 'bhav')).filter(f => f.slice(0, 10) > model.trainedTo && f.endsWith('.json')).length;
+    } catch {
+      return;
+    }
+    if (newDays < 3) return;
+    this._retraining = true;
+    const tmp = path.join(dataDir, 'agent', 'retrain-tmp');
+    fs.mkdirSync(tmp, { recursive: true });
+    const script = path.join(__dirname, '..', '..', 'scripts', 'intraday-train.js');
+    const done = (status, reason, extra = {}) => {
+      this._retraining = false;
+      this.writeAgentJson('retrain.json', { at: Date.now(), status, reason, from: model.trainedTo, ...extra });
+    };
+    const child = execFile(process.execPath, [script, dataDir, '--out', tmp], { timeout: 40 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 }, err => {
+      try {
+        if (err) return done('failed', String(err.message).slice(0, 200));
+        const r = promoteRetrain(tmp, path.join(dataDir, 'agent'));
+        if (r.status === 'promoted') this._idCalls = null;
+        done(r.status, r.status === 'promoted' ? `retrained on ${newDays} new trading day${newDays === 1 ? '' : 's'}` : r.reason, r.info);
+      } catch (e) {
+        done('failed', e.message.slice(0, 200));
+      }
+    });
+    try { require('node:os').setPriority(child.pid, require('node:os').constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* optional */ }
+  }
+
+  // ---------------------------------------------------------------- intraday PAPER account
+  idyPaperFile() {
+    return path.join(path.dirname(this.livePathsDir), 'agent', 'paper-intraday.json');
+  }
+
+  loadIdyPaper() {
+    try {
+      const j = JSON.parse(fs.readFileSync(this.idyPaperFile(), 'utf8'));
+      return j && j.version === 1 ? j : null;
+    } catch {
+      return null;
+    }
+  }
+
+  saveIdyPaper(acc) {
+    const f = this.idyPaperFile();
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(`${f}.tmp`, JSON.stringify(acc));
+    fs.renameSync(`${f}.tmp`, f);
+  }
+
+  /** IST minutes since midnight */
+  istMinutes(ms = this.now()) {
+    const d = new Date(ms + 5.5 * 3600e3);
+    return d.getUTCHours() * 60 + d.getUTCMinutes();
+  }
+
+  /**
+   * Runs every poll tick. Settles yesterday's paper trade once its NSE file is in, and makes today's call
+   * once, between 9:20 and 10:15 IST (the brain reads the opening gap, so a late call would be wrong).
+   */
+  async paperIntradayTick() {
+    this.minuteRecordTick();
+    this.minuteTrainTick();
+    this.liveScorecardTick();
+    this.retrainTick();
+    if (this._idyBusy) return;
+    this._idyBusy = true;
+    try {
+      const acc = this.loadIdyPaper();
+      if (!acc) return;
+      const now = this.now();
+      const today = istDay(now);
+      let changed = false;
+      if (acc.pending) {
+        const f = path.join(path.dirname(this.livePathsDir), 'nse', 'bhav', `${acc.pending.day}.json`);
+        if (fs.existsSync(f)) {
+          try {
+            const rows = JSON.parse(fs.readFileSync(f, 'utf8')).rows || {};
+            const pend = acc.pending;
+            const done = settle(acc, pend.day, rows[pend.sym]);
+            if (done && pend.brain === 'minute' && Array.isArray(pend.x)) {
+              // raw stock move from the call to the close: the signal's result, independent of the side taken
+              this.addExperience({ id: `paper:${pend.day}:${pend.sym}`, day: pend.day, sym: pend.sym, x: pend.x, y: +((done.exit / pend.px - 1) * 100).toFixed(3), src: 'paper' });
+            }
+            changed = Boolean(done) || changed;
+            if (acc.pending && acc.pending.day === today && !rows[acc.pending.sym]) changed = expire(acc, today) || changed;
+          } catch {
+            // file half-written: try again next tick
+          }
+        } else changed = expire(acc, today) || changed;
+      }
+      const mins = this.istMinutes(now);
+      const ms = getMarketStatus(new Date(now));
+      if (ms.open && today >= acc.createdDay && !dayEntry(acc, today) && !acc.pending) {
+        if (fs.existsSync(this.agentFile('minute-model.json'))) {
+          // the minute brain trades whenever it has a call it believes (9:30 am to 2:30 pm); the daily brain is only the fallback
+          if (mins >= 570 && mins <= 870) {
+            const pick = this.minuteCalls(now).find(c => c.aboveThreshold && !c.vetoed && c.px <= acc.cash);
+            if (pick) changed = recordDecision(acc, today, { sym: pick.sym, side: pick.side, px: pick.px, predPct: pick.predPct, brain: 'minute', x: pick.x, minute: pick.minute }, '', now) || changed;
+          } else if (mins > 870) {
+            changed = recordDecision(acc, today, null, 'The minute brain made no call above its bar today', now) || changed;
+          }
+        } else if (mins >= 9 * 60 + 20 && mins <= 10 * 60 + 15) {
+          const r = await this.getIntradayCalls(acc.cash);
+          const pick = (r.calls || []).find(c => c.aboveThreshold && !c.vetoed);
+          const top = pick || (r.calls || [])[0];
+          if (top) {
+            const why = top.aboveThreshold && top.vetoed ? `${top.sym} cleared the brain's bar but the live order flow was against it, so the brain sat out` : `Best call ${top.sym} (${top.predPct > 0 ? '+' : ''}${top.predPct}%) did not clear the brain's bar`;
+            changed = (pick ? recordDecision(acc, today, pick, '', now) : recordDecision(acc, today, null, why, now)) || changed;
+          } else if (mins >= 10 * 60) {
+            changed = recordDecision(acc, today, null, r.note || 'No call could be made this morning', now) || changed;
+          }
+        } else if (mins > 10 * 60 + 15) {
+          changed = recordDecision(acc, today, null, 'Missed the 9:20 to 10:15 window (app or price feed was not running)', now) || changed;
+        }
+      }
+      if (changed) this.saveIdyPaper(acc);
+    } catch (e) {
+      console.warn(`intraday paper tick failed: ${e.message}`);
+    } finally {
+      this._idyBusy = false;
+    }
+  }
+
+  async getPaperIntraday() {
+    const dataDir = path.dirname(this.livePathsDir);
+    const acc = this.loadIdyPaper();
+    let log = null;
+    try {
+      log = JSON.parse(fs.readFileSync(path.join(dataDir, 'agent', 'intraday-trades.json'), 'utf8'));
+    } catch {
+      // not trained yet
+    }
+    const now = this.now();
+    const today = istDay(now);
+    const ms = getMarketStatus(new Date(now));
+    const live = acc?.pending ? this.state.stocksBySymbol.get(acc.pending.sym)?.ltp || null : null;
+    return {
+      ok: true,
+      today: { day: today, marketOpen: Boolean(ms.open), minutes: this.istMinutes(now), decided: acc ? dayEntry(acc, today) || null : null },
+      account: acc ? summarizeIdy(acc, live) : null,
+      replay: replayIdy(log, acc?.startCash || 3600),
+      scorecard: this.getLiveScorecard(),
+      slipPct: +(100 * IDY_SLIP).toFixed(2),
+    };
+  }
+
+  paperIntradayStart(cash) {
+    const now = this.now();
+    const mins = this.istMinutes(now);
+    const today = istDay(now);
+    const ms = getMarketStatus(new Date(now));
+    // started after the morning window (or after the close): the first trade is the next session
+    const late = !ms.open || mins > 10 * 60 + 15;
+    const first = late ? istDay(now + 86400000) : today;
+    this.saveIdyPaper(createIdy(cash, first, now));
+    return { ok: true };
+  }
+
+  paperIntradayStop() {
+    try {
+      fs.unlinkSync(this.idyPaperFile());
+    } catch {
+      // nothing to delete
+    }
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------- the user's trading journal (Real tab)
+  journalFile() {
+    return path.join(path.dirname(this.livePathsDir), 'agent', 'real-journal.json');
+  }
+
+  loadJournal() {
+    try {
+      const j = JSON.parse(fs.readFileSync(this.journalFile(), 'utf8'));
+      return j && j.version === 1 ? { ...J.empty(), ...j } : J.empty();
+    } catch {
+      return J.empty();
+    }
+  }
+
+  saveJournal(j) {
+    const f = this.journalFile();
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(`${f}.tmp`, JSON.stringify(j));
+    fs.renameSync(`${f}.tmp`, f);
+  }
+
+  /** The brain's test trades (cached until the file changes), used as the base of its calibration. */
+  testTrades() {
+    const f = path.join(path.dirname(this.livePathsDir), 'agent', 'intraday-trades.json');
+    try {
+      const m = fs.statSync(f).mtimeMs;
+      if (!this._tt || this._tt.m !== m) this._tt = { m, trades: JSON.parse(fs.readFileSync(f, 'utf8')).trades || [] };
+      return this._tt.trades;
+    } catch {
+      return [];
+    }
+  }
+
+  /** How much of the brain's predicted same-day move really happens (test trades + paper + the user's own). */
+  intradayCalibration(j = this.loadJournal()) {
+    const paper = this.loadIdyPaper()?.trades || [];
+    return J.calibration({ log: this.testTrades(), paper, real: j.closed.filter(c => c.kind === 'intraday' && c.predPct != null) });
+  }
+
+  bhavRow(day, sym) {
+    this._bhav = this._bhav || new Map();
+    let rows = this._bhav.get(day);
+    if (rows === undefined) {
+      try {
+        rows = JSON.parse(fs.readFileSync(path.join(path.dirname(this.livePathsDir), 'nse', 'bhav', `${day}.json`), 'utf8')).rows || null;
+      } catch {
+        rows = null;
+      }
+      if (rows || this._bhav.size > 40) this._bhav.set(day, rows);
+      if (this._bhav.size > 40) this._bhav.delete(this._bhav.keys().next().value);
+    }
+    return rows?.[sym] || null;
+  }
+
+  async getJournal() {
+    const j = this.loadJournal();
+    const now = this.now();
+    const today = istDay(now);
+    const minutes = this.istMinutes(now);
+    if (J.settleSkips(j, (d, sym) => this.bhavRow(d, sym), today)) this.saveJournal(j);
+    const live = j.positions.length ? await this.getQuotes([...new Set(j.positions.map(p => p.sym))]) : {};
+    return {
+      ok: true, today, minutes,
+      positions: j.positions.map(p => ({ ...p, guide: J.guidance(p, { today, minutes, ltp: live[p.sym]?.ltp || null }) })),
+      closed: j.closed.slice(-80).reverse(),
+      skips: j.skips.slice(-40).reverse(),
+      stats: J.stats(j),
+      fills: J.learnedPad(j),
+      calibration: this.intradayCalibration(j),
+    };
+  }
+
+  journalAct(fn) {
+    const j = this.loadJournal();
+    const now = this.now();
+    try {
+      const out = fn(j, istDay(now), now);
+      this.saveJournal(j);
+      return { ok: true, result: out };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+
+  journalBuy(body) {
+    return this.journalAct((j, today, now) => J.addPosition(j, body, today, now));
+  }
+
+  journalClose(body) {
+    return this.journalAct((j, today, now) => J.closePosition(j, String(body?.id || ''), body, today, now));
+  }
+
+  journalSkip(body) {
+    return this.journalAct((j, today, now) => J.addSkip(j, body, today, now));
+  }
+
+  journalRemove(id) {
+    return this.journalAct(j => ({ removed: J.removePosition(j, String(id || '')) }));
   }
 
   getAgent() {

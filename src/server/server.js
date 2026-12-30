@@ -517,6 +517,33 @@ function createDashboardServer(appController) {
     }
     res.json(await appController.adviseAgent({ cash, holdings, prices }));
   });
+  // The user's own wallet for the Real tab, remembered on the server (new login / other browser)
+  app.get('/api/agent/account', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getAgentAccount) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(appController.getAgentAccount());
+  });
+  app.put('/api/agent/account', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.saveAgentAccount) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    try {
+      res.json(appController.saveAgentAccount(req.body || {}));
+    } catch (e) {
+      res.status(500).json({ ok: false, error: e.message });
+    }
+  });
+  // Is a same-day / few-day trade allowed by the evidence? (never places anything)
+  app.get('/api/agent/tactical', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getTactical) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    res.json(appController.getTactical());
+  });
+  app.get('/api/agent/intraday', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!appController.getIntradayCalls) return res.status(404).json({ ok: false, error: 'agent unavailable' });
+    const w = Number(req.query.wallet);
+    res.json(await appController.getIntradayCalls(w > 0 && w <= 1e8 ? w : 3600));
+  });
   // Paper account: the agents' knowledge with the user's paper money (own file, never trained on)
   app.get('/api/agent/paper', async (_req, res) => {
     res.set('Cache-Control', 'no-store');

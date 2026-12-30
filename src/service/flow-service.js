@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { Worker } = require('node:worker_threads');
 const { execFile } = require('node:child_process');
 const { loadDotEnv, saveDotEnvKeyValues } = require('../config/env');
 const { loadDefaultConfig } = require('../config/defaults');
@@ -1813,6 +1814,111 @@ class TredyeFlowService {
 
   paperStop() {
     return this.agent.paperStop();
+  }
+
+  /**
+   * The user's own wallet for the Real tab (cash, holdings, typed prices), kept on the server so it
+   * survives a new login, another browser or a cleared cache. The browser keeps a copy too and the
+   * newer one wins (see agent.html). Read-only data: nothing here places an order.
+   */
+  accountFile() {
+    return path.join(path.dirname(this.livePathsDir), 'agent', 'real-account.json');
+  }
+
+  getAgentAccount() {
+    try {
+      const j = JSON.parse(fs.readFileSync(this.accountFile(), 'utf8'));
+      return { ok: true, account: j && typeof j === 'object' ? j : null };
+    } catch {
+      return { ok: true, account: null };
+    }
+  }
+
+  saveAgentAccount(acc) {
+    const clean = {
+      cash: acc.cash === '' || acc.cash == null ? '' : String(acc.cash).slice(0, 14),
+      holdings: (Array.isArray(acc.holdings) ? acc.holdings : []).slice(0, 50).map(h => ({
+        sym: String(h?.sym || '').toUpperCase().replace(/[^A-Z0-9&\-]/g, '').slice(0, 20),
+        qty: String(h?.qty ?? '').slice(0, 10),
+        avg: String(h?.avg ?? '').slice(0, 12),
+      })),
+      prices: {},
+      savedAt: Number.isFinite(Number(acc.savedAt)) ? Number(acc.savedAt) : Date.now(),
+    };
+    for (const [k, v] of Object.entries(acc.prices && typeof acc.prices === 'object' ? acc.prices : {}).slice(0, 60)) {
+      if (v && Number(v.px) > 0 && /^[A-Z0-9&\-]{1,20}$/.test(k)) clean.prices[k] = { px: Number(v.px), at: Number(v.at) || Date.now() };
+    }
+    const f = this.accountFile();
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    const tmp = `${f}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(clean));
+    fs.renameSync(tmp, f);
+    return { ok: true, account: clean };
+  }
+
+  /**
+   * Same-day / 1-3 day ("tactical") trades. The agent only recommends one when the stored walk-forward
+   * evidence (scripts/tactical-eval.js, daily NSE files, real charges) shows a positive net result for
+   * the way the user can actually trade it: one trade a day, whole wallet, a 0.25 % worse fill than
+   * the opening print. When it does not, the answer is "no tactical trade" and the reasons.
+   */
+  getTactical() {
+    let ev = null;
+    try {
+      ev = JSON.parse(fs.readFileSync(path.join(path.dirname(this.livePathsDir), 'agent', 'tactical-evidence.json'), 'utf8'));
+    } catch {
+      return { ok: true, allowed: false, reason: 'No evidence file yet: run `node scripts/tactical-eval.js` to test the same-day rules.', evidence: null };
+    }
+    const real = (ev.sim || []).find(x => x.stopPct === 0 && x.slip === 0.0025);
+    const allowed = Boolean(real && real.avgNet > 0 && real.end > real.wallet && real.maxDD <= 40);
+    const reason = allowed
+      ? 'The same-day gap-down rule passed the realistic test.'
+      : real
+        ? `Same-day gap-down rule, one trade a day with a slightly worse fill than the opening price: ${real.n} test trades, average ${real.avgNet < 0 ? 'loss' : 'gain'} of ₹${Math.abs(real.avgNet).toFixed(1)} per trade, ₹${real.wallet} became ₹${Math.round(real.end)}, worst drawdown ${real.maxDD}%. The 1-3 day delivery rules lose to the ₹21.83 depository fee and STT on every sell. So the agent will not suggest a same-day or few-day trade.`
+        : 'The evidence file has no realistic-fill result.';
+    return { ok: true, allowed, reason, evidence: ev };
+  }
+
+  /**
+   * The same-day brain's calls for today (open -> close), with the walk-forward evidence next to them.
+   * Calls are produced only while the market is open and the brokers' prices are live; the price now
+   * stands in for the opening price. Nothing here places an order.
+   */
+  async getIntradayCalls(wallet = 3600) {
+    const dataDir = path.dirname(this.livePathsDir);
+    let ev = null;
+    let model = null;
+    try {
+      ev = JSON.parse(fs.readFileSync(path.join(dataDir, 'agent', 'intraday-evidence.json'), 'utf8'));
+      model = JSON.parse(fs.readFileSync(path.join(dataDir, 'agent', 'intraday-model.json'), 'utf8'));
+    } catch {
+      return { ok: true, evidence: null, calls: [], note: 'The same-day brain has not been trained yet: run `node scripts/intraday-train.js`.' };
+    }
+    const at = (sl) => (ev.summary || []).find(x => x.slip === sl);
+    const real = at(0.0025);
+    const harsh = at(0.005);
+    const tradeAllowed = Boolean(real && real.avgNetPct > 0.2 && real.winPct >= 50 && real.maxDDPct <= 40 && harsh && harsh.avgNetPct > 0);
+    const status = tradeAllowed ? 'ok' : real && real.avgNetPct > 0 ? 'marginal' : 'no-edge';
+    const base = { ok: true, status, tradeAllowed, evidence: ev, theta: model.theta, trainedTo: model.trainedTo };
+    const ms = getMarketStatus(new Date(this.now()));
+    const today = istDay(this.now());
+    if (!ms.open) return { ...base, calls: [], note: 'Calls appear while the market is open (9:15 am to 3:30 pm IST), using live prices.' };
+    if (!this.isLiveSourceMode() || !this.state.stocksBySymbol.size) return { ...base, calls: [], note: 'No live price feed is connected, so there are no calls.' };
+    if (model.trainedTo >= today) return { ...base, calls: [], note: 'The latest data file is already in, so the brain has nothing left to predict today.' };
+    const c = this._idCalls;
+    if (c && Date.now() - c.at < 90000 && c.wallet === wallet) return { ...base, ...c.out };
+    const opens = {};
+    for (const [sym, st] of this.state.stocksBySymbol) if (st?.ltp > 0) opens[sym] = st.ltp;
+    const out = await new Promise(resolve => {
+      const w = new Worker(path.join(__dirname, '..', 'agent', 'intraday-worker.js'), { workerData: { dataDir, model, day: today, opens, wallet } });
+      w.once('message', m => resolve(m));
+      w.once('error', e => resolve({ ok: false, error: e.message }));
+    });
+    if (!out.ok) return { ...base, calls: [], note: `Could not compute: ${out.error}` };
+    const calls = out.calls.slice(0, 5).map(x => ({ ...x, aboveThreshold: Math.abs(x.predPct) >= (model.theta ?? Infinity) }));
+    const res = { calls, at: Date.now(), note: model.theta == null ? 'The brain found no threshold that made money last year, so nothing clears its bar.' : '' };
+    this._idCalls = { at: Date.now(), wallet, out: res };
+    return { ...base, ...res };
   }
 
   getAgent() {

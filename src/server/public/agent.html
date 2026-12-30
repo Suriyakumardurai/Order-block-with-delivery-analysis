@@ -140,7 +140,7 @@
     <!-- ============================================================ REAL -->
     <div id="tab-real" class="tabpane" hidden>
       <section class="card-section">
-        <div class="card-head"><h2>1 · Your money</h2><span class="muted small">saved only in this browser · nothing is ever bought or sold for you</span></div>
+        <div class="card-head"><h2>1 · Your money</h2><span class="muted small">remembered on the server and in this browser · nothing is ever bought or sold for you</span></div>
         <div class="mw-top">
           <div><label for="rlCash">Cash I can invest (₹)</label><input id="rlCash" class="mw-in" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 10000"></div>
           <div class="muted small mw-hint">The brains learned on wallets of ₹5,000 to ₹20,000. Other sizes work too: the stock ranking is the same, only how much to trade versus hold was learned at that size.</div>
@@ -153,6 +153,11 @@
       <section class="card-section">
         <div class="card-head"><h2>2 · This week's plan</h2><span class="muted small" id="rlStamp"></span></div>
         <div id="rlOut"><p class="muted">Enter your cash above to get the plan.</p></div>
+      </section>
+
+      <section class="card-section">
+        <div class="card-head"><h2>3 · Same-day trades (the intraday brain)</h2><span class="muted small">predictions from live prices · nothing is ever ordered for you</span></div>
+        <div id="rlTac"><p class="muted">Checking…</p></div>
       </section>
     </div>
 
@@ -506,7 +511,38 @@
     real.cash = real.cash ?? '';
     real.holdings = Array.isArray(real.holdings) ? real.holdings : [];
     real.prices = real.prices && typeof real.prices === 'object' ? real.prices : {};
-    const saveReal = () => store(RK, real);
+    // Remembered in two places: this browser AND the server (so a new login, a cleared cache or another
+    // device still finds your money). Whichever copy was saved last wins.
+    real.savedAt = Number(real.savedAt) || 0;
+    let accountReady = false; // never push to the server before we know what it already holds
+    const pushAccount = debounce(() => {
+      if (!accountReady) return;
+      fetch('/api/agent/account', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(real) }).catch(() => { /* retried on the next change */ });
+    }, 600);
+    const saveReal = () => { real.savedAt = Date.now(); store(RK, real); pushAccount(); };
+    try { navigator.storage?.persist?.(); } catch { /* optional */ }
+    async function syncAccount() {
+      try {
+        const r = await fetch('/api/agent/account', { cache: 'no-store' });
+        const j = await r.json();
+        const srv = j?.ok ? j.account : null;
+        if (srv && Number(srv.savedAt) > real.savedAt) {
+          real.cash = srv.cash ?? '';
+          real.holdings = Array.isArray(srv.holdings) ? srv.holdings : [];
+          real.prices = srv.prices && typeof srv.prices === 'object' ? srv.prices : {};
+          real.savedAt = Number(srv.savedAt);
+          store(RK, real);
+          $('rlCash').value = real.cash;
+          holdEditor();
+        }
+        accountReady = true;
+        // this browser had newer (or the only) data: copy it up so the server remembers it too
+        if (real.savedAt && (!srv || real.savedAt > Number(srv.savedAt))) pushAccount();
+        realAsk();
+      } catch {
+        accountReady = true; // server unreachable: keep working from this browser's copy
+      }
+    }
     let lastAdvice = null;
     let askSeq = 0;
 
@@ -673,7 +709,42 @@
       });
     }
     holdEditor();
-    setInterval(() => { if (activeTab === 'real' && !document.hidden && !document.activeElement?.matches?.('input')) realAsk(); }, 45000);
+    syncAccount();
+    function intradayHtml(d) {
+      const ev = d?.evidence;
+      if (!ev) return `<div class="mw-warn">${esc(d?.note || 'Same-day brain not available.')}</div>`;
+      const sm = x => (ev.summary || []).find(y => y.slip === x);
+      const row = (label, y) => y ? `<tr><td class="l">${label}</td><td>${y.trades}</td><td>${y.winPct}%</td><td class="${y.avgNetPct >= 0 ? 'pos' : 'neg'}">${y.avgNetPct >= 0 ? '+' : '−'}${Math.abs(y.avgNetPct).toFixed(2)}%</td><td>₹${ev.wallet} → ₹${y.end.toLocaleString('en-IN')}</td><td>${y.maxDDPct}%</td></tr>` : '';
+      const yr = (ev.years || []).map(y => `<tr><td class="l">${y.year}</td><td>${y.dirAcc}%</td><td>${y.ic}</td><td>${y.trades}</td><td class="${y.net['0.0025'] >= 0 ? 'pos' : 'neg'}">${y.trades ? (y.net['0.0025'] >= 0 ? '+' : '−') + Math.abs(y.net['0.0025']).toFixed(2) + '%' : '—'}</td></tr>`).join('');
+      const label = d.status === 'ok' ? 'The same-day brain passed its test.' : d.status === 'marginal' ? 'The same-day brain has a small edge, but it is thin and risky. Treat it as practice, not a sure thing.' : 'The same-day brain found no edge.';
+      const calls = (d.calls || []).length
+        ? `<div class="tw"><table class="t"><tr><th class="l">Stock</th><th>Call</th><th>Price now</th><th>Gap at open</th><th>Brain expects (to the close)</th><th>Clears its bar?</th></tr>` +
+          d.calls.map(c => `<tr><td class="l sym" style="font-weight:700">${esc(c.sym)}</td><td><span class="badge ${c.side === 'BUY' ? 'BUY' : 'SELL'}">${c.side === 'BUY' ? 'BUY' : 'SELL (short)'}</span></td><td>${px2(c.px)}</td><td>${c.gapPct > 0 ? '+' : ''}${c.gapPct}%</td><td class="${c.predPct >= 0 ? 'pos' : 'neg'}">${c.predPct >= 0 ? '+' : '−'}${Math.abs(c.predPct).toFixed(2)}%</td><td>${c.aboveThreshold ? 'yes' : 'no'}</td></tr>`).join('') + '</table></div>'
+        : `<p class="muted small">${esc(d.note || 'No calls right now.')}</p>`;
+      return `<div class="banner ${d.status === 'ok' ? '' : 'idle'}"><div class="big">${label}</div><div class="when">Trained on 13 test years (2014 onward), one trade a day, whole wallet, charges included. ` +
+        `It guesses the right direction on <b>${ev.accuracy.directionPct}%</b> of all stock-days (50% would be a coin flip) with a rank correlation of <b>${ev.accuracy.rankIC}</b>. ` +
+        `Fill quality decides everything: with a fill 0.25% worse than the open price it earns about ${sm(0.0025)?.avgNetPct}% a trade; with 0.5% worse it is near break-even. Only take a call if the "Clears its bar" column says yes, and use a limit order near the price shown.</div></div>` +
+        calls +
+        `<details class="how"><summary>Accuracy and money result, year by year</summary><div class="tw"><table class="t"><tr><th class="l">Fill</th><th>Trades</th><th>Won</th><th>Average per trade</th><th>Wallet</th><th>Worst drawdown</th></tr>${row('Perfect (at the open price)', sm(0))}${row('0.25% worse', sm(0.0025))}${row('0.5% worse', sm(0.005))}</table></div>` +
+        `<div class="tw" style="margin-top:8px"><table class="t"><tr><th class="l">Year</th><th>Right direction</th><th>Rank correlation</th><th>Trades</th><th>Net per trade (0.25% worse fill)</th></tr>${yr}</table></div>` +
+        `<p class="small muted" style="margin-top:8px">Honest limits: it only sees daily files (no minute data), so it assumes you buy near the opening price; the stock list is today's F&amp;O list (companies that failed are missing); most gain comes from stocks that overshoot at the open and drift back, and the first minutes are the hardest to trade. A losing streak of 50-60% of the wallet happened in the test. Short selling (SELL calls) needs an intraday (MIS) order and must be closed the same day.</p></details>`;
+    }
+    async function tacticalLoad() {
+      const el = $('rlTac');
+      try {
+        const idr = await (await fetch('/api/agent/intraday?wallet=' + encodeURIComponent(Number(real.cash) || 3600), { cache: 'no-store' })).json().catch(() => null);
+        const t = await (await fetch('/api/agent/tactical', { cache: 'no-store' })).json();
+        const ev = t.evidence;
+        const rows = (ev?.sim || []).map(x => `<tr><td class="l">${x.stopPct ? 'stop −' + x.stopPct * 100 + '%' : 'no stop'}</td><td>${x.slip ? x.slip * 100 + '% worse fill' : 'perfect fill'}</td><td>${x.n}</td><td>${x.wins}%</td><td class="${x.avgNet >= 0 ? 'pos' : 'neg'}">${x.avgNet >= 0 ? '+' : '−'}₹${Math.abs(x.avgNet).toFixed(1)}</td><td>₹${x.wallet} → ₹${Math.round(x.end)}</td><td>${x.maxDD}%</td></tr>`).join('');
+        el.innerHTML = intradayHtml(idr) + `<h3 style="margin:14px 0 6px">Simple rules (for comparison)</h3><div class="banner idle"><div class="big">Plain gap rules and 1-3 day delivery trades: not worth it.</div><div class="when">${esc(t.reason || '')}</div></div>` +
+          (rows ? `<details class="how"><summary>The test behind this (17 years of NSE files, real charges)</summary><div class="tw"><table class="t"><tr><th class="l">Exit</th><th>Entry</th><th>Trades</th><th>Won</th><th>Average per trade</th><th>Wallet</th><th>Worst drawdown</th></tr>${rows}</table></div>` +
+            `<p class="small muted" style="margin-top:8px">Rule tested: buy the deepest gap-down (−2% to −7%) stock that is above its 50-day average at the open, sell at the close, one trade a day, whole wallet. Same-day charges are about 0.27% of the trade; a 1-3 day delivery trade pays about 0.8% at this wallet size. Test period ${esc(ev.testFrom || '')} onward. Ranges of 2010-2021 looked much better and faded: that is why the test period is kept separate.</p></details>` : '');
+      } catch (e) {
+        el.innerHTML = `<div class="mw-warn">Could not check: ${esc(e.message)}</div>`;
+      }
+    }
+    tacticalLoad();
+    setInterval(() => { if (activeTab === 'real' && !document.hidden && !document.activeElement?.matches?.('input')) { realAsk(); tacticalLoad(); } }, 45000);
 
     /* ------------------------------------------------------------- PAPER tab */
     let paper = null;
